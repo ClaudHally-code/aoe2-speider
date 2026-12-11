@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.19', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.20', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -877,9 +877,25 @@
   }
 
   /* ================= TIER LIST (vinnerprosent fra ranked) ================= */
-  var RANKS = null, RK = { l: null, m: '*', b: '*', all: false };
-  var RK_MAPS = 7;
-  function rkLadder() { return RK.l || (S.nT > 1 || S.nF > 1 ? 'team' : '1v1'); }
+  var RKS = 'aoe2speider.rk';
+  var RANKS = null, RK = (function () { var d = { l: null, lFor: '', m: '*', b: '*', all: false }; try { var o = JSON.parse(localStorage.getItem(RKS)); if (o) { d.l = o.l || null; d.lFor = o.lFor || ''; d.m = o.m || '*'; d.b = o.b || '*'; } } catch (e) { /* uten lagring huskes ikke valgene */ } return d; })();
+  var RK_MAPS = 7, MODE_ORDER = ['1v1', '2v2', '3v3', '4v4', 'team'];
+  function rkSave() { try { localStorage.setItem(RKS, JSON.stringify({ l: RK.l, lFor: RK.lFor, m: RK.m, b: RK.b })); } catch (e) { /* valg huskes ikke uten lagring */ } }
+  function kampKey() { var n = Math.max(S.nT, S.nF); return n + 'v' + n; }
+  function rkModes() { return MODE_ORDER.filter(function (k) { return RANKS && RANKS.ladders[k]; }); }
+  /* Modus følger Kamp-siden (3 mot 3 gir 3v3), til du velger noe annet selv. Valget gjelder til gamet på Kamp endrer størrelse. */
+  function rkLadder() {
+    var modes = rkModes(), want = RK.l && RK.lFor === kampKey() ? RK.l : kampKey();
+    if (modes.indexOf(want) >= 0) return want;
+    if (want !== '1v1' && modes.indexOf('team') >= 0) return 'team';
+    return modes[0];
+  }
+  function modeName(k) { return k === 'team' ? 'Team games' : k; }
+  function rkMatchMap(name) {
+    var n = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (!n || !RANKS) return null;
+    var hit = null; rkModes().forEach(function (k) { Object.keys(RANKS.ladders[k].maps).forEach(function (m) { if (!hit && m !== '*' && m.toLowerCase().replace(/[^a-z0-9]/g, '') === n) hit = m; }); });
+    return hit;
+  }
   function pct(x) { return (x * 100).toFixed(1).replace('.', ','); }
   function rkRows(lad, m, b) {
     var L = RANKS && RANKS.ladders[lad]; if (!L) return null;
@@ -908,17 +924,20 @@
     var lad = rkLadder(), L = RANKS.ladders[lad];
     var maps = Object.keys(L.maps).filter(function (k) { return k !== '*'; }).sort(function (a, b) { return sum(L.maps[b]) - sum(L.maps[a]); });
     function sum(mp) { var s = 0, cv = mp['*'] || {}; Object.keys(cv).forEach(function (k) { s += cv[k][0]; }); return s; }
-    if (RK.m !== '*' && !L.maps[RK.m]) RK.m = '*';
-    var R = rkRows(lad, RK.m, RK.b), rows = R.rows;
+    /* Mapet du har valgt, beholdes når du bytter modus. Mangler det data i denne modusen, vises alle maps. */
+    var em = RK.m !== '*' && L.maps[RK.m] ? RK.m : '*', missing = RK.m !== '*' && em === '*';
+    var R = rkRows(lad, em, RK.b), rows = R.rows;
     var chip = function (attr, val, cur, txt) { return '<button class="chip' + (val === cur ? ' on' : '') + '" ' + attr + '="' + esc(val) + '">' + txt + '</button>'; };
     var bn = RANKS.buckets || {};
     var h = '<section class="intro rkintro"><h1>Tier list</h1><p>Hvilke civs vinner mest i ranked nå. Patch ' + esc(RANKS.patch) + ', ' + R.games.toLocaleString('nb-NO') + ' civ-valg fra ' + Number(RANKS.matches).toLocaleString('nb-NO') + ' kamper. Oppdatert ' + esc(fmtDate(String(RANKS.generated).slice(0, 10))) + '.</p></section>';
     var shownMaps = maps.slice(0, RK_MAPS); if (RK.m !== '*' && shownMaps.indexOf(RK.m) < 0) shownMaps.push(RK.m);
+    var mchip = function (m) { return '<button class="chip' + (m === RK.m ? ' on' : '') + (m === RK.m && missing ? ' nodata' : '') + '" data-rkm="' + esc(m) + '">' + esc(m) + '</button>'; };
     var filt = '<section class="card rkfilt">' +
-      '<div class="rkf"><span class="lbl">Modus</span><div class="chips">' + chip('data-rkl', '1v1', lad, '1v1') + chip('data-rkl', 'team', lad, 'Team') + '</div></div>' +
-      '<div class="rkf"><span class="lbl">Map</span><div class="chips">' + chip('data-rkm', '*', RK.m, 'Alle maps') + shownMaps.map(function (m) { return chip('data-rkm', m, RK.m, esc(m)); }).join('') +
+      '<div class="rkf"><span class="lbl">Modus</span><div class="chips">' + rkModes().map(function (k) { return chip('data-rkl', k, lad, k === 'team' ? 'Team' : esc(k)); }).join('') + '</div></div>' +
+      '<div class="rkf"><span class="lbl">Map</span><div class="chips">' + chip('data-rkm', '*', RK.m, 'Alle maps') + shownMaps.map(mchip).join('') +
         (maps.length > shownMaps.length ? '<select class="rksel" id="rk-more" aria-label="Flere maps"><option value="">Flere …</option>' + maps.slice(RK_MAPS).filter(function (m) { return shownMaps.indexOf(m) < 0; }).map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '</select>' : '') + '</div></div>' +
-      '<div class="rkf"><span class="lbl">Rating</span><div class="chips">' + chip('data-rkb', '*', RK.b, 'Alle') + ['lav', 'mid', 'hoy'].map(function (b) { return chip('data-rkb', b, RK.b, esc(bn[b] || b)); }).join('') + '</div></div></section>';
+      '<div class="rkf"><span class="lbl">Rating</span><div class="chips">' + chip('data-rkb', '*', RK.b, 'Alle') + ['lav', 'mid', 'hoy'].map(function (b) { return chip('data-rkb', b, RK.b, esc(bn[b] || b)); }).join('') + '</div></div>' +
+      (missing ? '<p class="small" style="margin:0"><span class="mark warn">Ingen data</span> for ' + esc(RK.m) + ' i ' + esc(modeName(lad)) + ' ennå. Viser alle maps. Valget ditt er husket og brukes igjen i modusene som har data.</p>' : '') + '</section>';
     /* Civene i gamet ditt (fra Kamp-siden) først, så de er raske å finne. */
     var mine = S.team.slice(0, S.nT), foes = S.foes.slice(0, S.nF), byKey = {};
     rows.forEach(function (r) { byKey[r.c.key] = r; });
@@ -938,7 +957,7 @@
     };
     var head = '<thead><tr><th>#</th><th>Civ</th><th>Tier</th><th>Vinner</th><th>Usikkerhet</th><th>Kamper</th></tr></thead>';
     var lim = RK.all || !narrow() ? good.length : 15;
-    h += '<section class="card rklist"><h2>' + (lad === '1v1' ? '1v1' : 'Team games') + (RK.m !== '*' ? ' på ' + esc(RK.m) : '') + (RK.b !== '*' ? ', rating ' + esc(bn[RK.b] || RK.b) : '') + tip('rank') + '</h2>' +
+    h += '<section class="card rklist"><h2>' + esc(modeName(lad)) + (em !== '*' ? ' på ' + esc(em) : '') + (RK.b !== '*' ? ', rating ' + esc(bn[RK.b] || RK.b) : '') + tip('rank') + '</h2>' +
       '<div class="tw"><table class="rk">' + head + '<tbody>' + good.slice(0, lim).map(row).join('') + '</tbody></table></div>' +
       (lim < good.length ? '<button class="btn" data-act="rkall" style="margin-top:10px;width:100%">Vis alle ' + good.length + ' civs</button>' : '') +
       (thin.length ? '<p class="small muted" style="margin:12px 0 0">For få kamper til å rangere (under 40): ' + thin.map(function (r) { return esc(r.c.name) + ' (' + r.n + ')'; }).join(', ') + '.</p>' : '') + '</section>';
@@ -1172,7 +1191,7 @@
 
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.id === 'rk-more') { if (t.value) { RK.m = t.value; render(); } return; }
+    if (t.id === 'rk-more') { if (t.value) { RK.m = t.value; rkSave(); render(); } return; }
     if (t.dataset.team != null) { S.team[+t.dataset.team] = t.value; S.tab = 0; S.liveNote = ''; }
     else if (t.dataset.foe != null) { S.foes[+t.dataset.foe] = t.value; S.tab = 0; S.liveNote = ''; }
     else if (t.id === 'sel-upciv') { S.upCiv = t.value; S.upLine = null; }
@@ -1216,9 +1235,9 @@
     if (d.nf) { S.nF = cnt(d.nf); S.focus = Math.min(S.focus, S.nF - 1); S.liveNote = ''; persist(); render(); return; }
     if (d.focus) { S.focus = +d.focus; S.tab = 0; persist(); render(); return; }
     if (d.scope) { S.scope = d.scope; render(); return; }
-    if (d.rkl) { RK.l = d.rkl; RK.m = '*'; render(); return; }
-    if (d.rkm) { RK.m = d.rkm; render(); return; }
-    if (d.rkb) { RK.b = d.rkb; render(); return; }
+    if (d.rkl) { RK.l = d.rkl; RK.lFor = kampKey(); rkSave(); render(); return; }
+    if (d.rkm) { RK.m = d.rkm; rkSave(); render(); return; }
+    if (d.rkb) { RK.b = d.rkb; rkSave(); render(); return; }
     if (d.map) { S.map = d.map; persist(); render(); return; }
     if (d.pk) { choosePick(d.pk); return; }
     if (d.pku) { S.unit = d.pku; persist(); render(); return; }
@@ -1275,7 +1294,7 @@
     ens.forEach(function (c, i) { S.foes[i] = c.key; });
     S.nT = 1 + al.length; S.nF = ens.length; S.focus = 0; S.tab = 0; S.scope = 'meg';
     S.liveNote = [me ? me.name : m.me.civ].concat(al.map(function (c) { return c.name; })).join(', ') + ' mot ' + ens.map(function (c) { return c.name; }).join(', ') + (m.map ? ' på ' + m.map : '') + '. Fylt inn automatisk.' + (ens.length > 1 ? ' Velg hvem som er opponenten din.' : '');
-    if (m.map) S.map = mapType(m.map);
+    if (m.map) { S.map = mapType(m.map); var rm = rkMatchMap(m.map); if (rm) { RK.m = rm; RK.l = null; rkSave(); } }
     persist(); go('kamp');
     try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* ikke støttet */ }
     setTimeout(function () { var q = document.querySelector('.quick'); if (q) window.scrollTo(0, q.getBoundingClientRect().top + window.scrollY - document.querySelector('header.top').offsetHeight - 8); }, 80);

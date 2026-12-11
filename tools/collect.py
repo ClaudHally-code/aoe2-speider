@@ -11,7 +11,7 @@ import json, os, re, sys, time, urllib.parse, urllib.request, argparse, datetime
 API = 'https://aoe-api.worldsedgelink.com/community/leaderboard/'
 UA = 'AoE2-Speider/1.0 (hobby civ statistics; github.com/ClaudHally-code/aoe2-speider)'
 LADDERS = {'1v1': 3, 'team': 4}
-TYPES = {6: '1v1', 7: 'team', 8: 'team', 9: 'team'}
+TYPES = {6: '1v1', 7: '2v2', 8: '3v3', 9: '4v4'}
 RENAME = {'Indians': 'Hindustanis'}
 BATCH = 20          # spillere per forespørsel
 PAUSE = 0.6         # sekunder mellom forespørsler per arbeider
@@ -43,9 +43,10 @@ def clean_map(m):
     return ' '.join(w[:1].upper() + w[1:] for w in m.split(' ')) or 'Ukjent'
 
 
-def pick_players(per_ladder, since, log):
+def pick_players(per_ladder, since, log, only=None):
     out = {}
     for lad, lid in LADDERS.items():
+        if only and lad not in only: continue
         first = get('getLeaderBoard2', leaderboard_id=lid, sortBy=1, start=1, count=1)
         total = first.get('rankTotal') or 0
         pages = max(1, (total // 200))
@@ -95,7 +96,7 @@ def tally(state, mh, races, since):
 def build(state, args):
     out = {'generated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),
            'patch': args.patch_name, 'since': args.patch_epoch, 'matches': state['matches'],
-           'players': state['players_done'], 'buckets': {'lav': 'under 1100', 'mid': '1100–1499', 'hoy': '1500+'}, 'ladders': {}}
+           'players': state['players_done'], 'modes': ['1v1', '2v2', '3v3', '4v4'], 'buckets': {'lav': 'under 1100', 'mid': '1100–1499', 'hoy': '1500+'}, 'ladders': {}}
     for lad, raw in state['ladders'].items():
         maps = {}
         for mk0, bks0 in raw.items():  # slå sammen map-navn som blir like etter opprydding
@@ -118,6 +119,7 @@ def main():
     ap.add_argument('out'); ap.add_argument('--players', type=int, default=3000)
     ap.add_argument('--patch-epoch', type=int, required=True); ap.add_argument('--patch-name', default='')
     ap.add_argument('--max-minutes', type=float, default=0)
+    ap.add_argument('--ladders', default='', help='f.eks. team for bare team-stigen')
     args = ap.parse_args()
     t0 = time.time(); log = lambda s: print(time.strftime('%H:%M:%S'), s, flush=True)
     sf = args.out + '.state'
@@ -125,7 +127,7 @@ def main():
     if state and state.get('since') != args.patch_epoch: state = None  # ny patch: start på nytt
     races = {r['id']: r['name'] for r in get('getAvailableLeaderboards')['races']}
     if not state:
-        pl = pick_players(args.players, args.patch_epoch, log)
+        pl = pick_players(args.players, args.patch_epoch, log, [x for x in args.ladders.split(',') if x] or None)
         queue = [p for lad in pl.values() for p in lad]
         state = {'since': args.patch_epoch, 'queue': list(dict.fromkeys(queue)), 'players_done': 0, 'matches': 0, 'seen': [], 'ladders': {}}
     state['seen_set'] = set(state.pop('seen', []))
