@@ -155,9 +155,11 @@
 
     /* ---------- Velg ---------- */
     var myOpen = openerFits(me), foeOpenId = null, foeMid = null, foeOpen = null;
+    /* Lukket kart (Arena, Michi, Black Forest ...): ingen tidlig rush, verken for deg eller enemies. */
+    var CLOSED_SKIP = { drush: 1, maa: 1, scouts: 1, archers: 1, eagles: 1 };
     var stance = null;
     if (en) {
-      var fo = openerFits(en); if (map === 'closed') fo.fc += 26; foeOpenId = top(fo); foeOpen = OPEN[foeOpenId];
+      var fo = openerFits(en); if (map === 'closed') fo.fc += 26; foeOpenId = top(fo, map === 'closed' ? CLOSED_SKIP : null) || top(fo); foeOpen = OPEN[foeOpenId];
       foeMid = midPlan(en, top(midFits(en, null)));
       var dE = early(me) - early(en), dL = late(me) - late(en);
       var myLate = me.lines.filter(function (l) { return A.CORE[l.role]; })[0], enLate = en.lines.filter(function (l) { return A.CORE[l.role]; })[0];
@@ -175,7 +177,7 @@
       });
     }
     if (map === 'closed') myOpen.fc += 26;
-    var openId = top(myOpen), openAlt = top(myOpen, (function () { var s = {}; s[openId] = 1; if (openId === 'maa') s.drush = 1; if (openId === 'drush') s.maa = 1; return s; })());
+    var openId = top(myOpen, map === 'closed' ? CLOSED_SKIP : null) || top(myOpen), openAlt = top(myOpen, (function () { var s = {}; s[openId] = 1; if (openId === 'maa') s.drush = 1; if (openId === 'drush') s.maa = 1; if (map === 'closed') for (var k in CLOSED_SKIP) s[k] = 1; return s; })());
     var mf = midFits(me, en);
     if (stance && stance.key === 'defend') mf.boom += 6;
     if (map === 'closed') mf.boom += 8;

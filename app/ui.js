@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.21', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.22', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -139,7 +139,7 @@
 
   /* Boble med det viktigste om en civ (vises ved peker over kort eller «i»). */
   function civBubble(c) {
-    var st = A.strategy(model, c, null), t0 = c.threats[0];
+    var st = A.strategy(model, c, null, { map: S.map }), t0 = c.threats[0];
     var roles = t0 ? A.ROLES.map(function (r) { return { r: r, m: A.M(r, t0.line.role) }; }).filter(function (x) { return x.m > 0; }).sort(function (a, b) { return b.m - a.m || (A.TRASH[b.r] ? 1 : 0) - (A.TRASH[a.r] ? 1 : 0); }).slice(0, 2) : [];
     var bon = [];
     c.threats.forEach(function (t) { t.line.bonus.forEach(function (b) { if (bon.indexOf(b) < 0 && bon.length < 2 && !/^Team Bonus/.test(b)) bon.push(b); }); });
@@ -350,7 +350,7 @@
       '<div class="k">Når</div><p>' + esc(p.when) + '</p>' +
       '<div class="k">Ressurser, viktigst først</div><ul class="eco">' + p.eco.map(function (e, i) { return '<li><span class="rk">' + (i + 1) + '</span><span class="rs c' + e[0] + '"></span><span>' + esc(e[1]) + '</span></li>'; }).join('') + '</ul>' +
       '<div class="k">Slik gjør du</div><ol>' + p.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
-      (x.alt ? '<p class="small muted">Alternativ: ' + esc(x.alt.name) + '.</p>' : '');
+      (x.alt && !(S.map === 'closed' && x.alt.stance === 'Attack') ? '<p class="small muted">Alternativ: ' + esc(x.alt.name) + '.</p>' : '');
     if (x.foe && en) h += '<div class="foebox"><b>Forvent fra ' + esc(en.name) + ': ' + esc(x.foe.name) + '</b><ul>' + (x.foe.tips || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
     return h + '</div>';
   }
@@ -385,7 +385,7 @@
     function col(list, mine) {
       var f = Math.min(S.focus, S.nF - 1);
       return '<div class="side ' + (mine ? 'mine' : 'foe') + '"><div class="sidet">' + (mine ? 'Ditt team' : 'Enemies') + '</div>' + list.map(function (c, i) {
-        var st = A.strategy(model, c, null);
+        var st = A.strategy(model, c, null, { map: S.map });
         return '<div class="ovc"><div class="t">' + emblem(c, 30) + esc(c.name) + ' ' + (mine && i === 0 ? '<span class="mark acc">Du</span> ' : '') + (!mine && i === f && list.length > 1 ? '<span class="mark bad">Din opponent</span> ' : '') + '<span class="tag">' + esc(c.kind) + '</span></div><dl class="kv">' +
           '<dt>Team Bonus</dt><dd class="en">' + esc(c.team.join(' ') || 'ingen') + '</dd>' +
           '<dt>Best på</dt><dd>' + c.threats.slice(0, 2).map(function (t) { return '<span style="white-space:nowrap">' + g(t.line) + ' ' + esc(t.line.top.name) + '</span>'; }).join(' &nbsp; ') + '</dd>' +
@@ -492,7 +492,7 @@
     if (en.gaps[0]) sw.push('<div class="qsw good"><b>Utnytt:</b> ' + esc(cap(en.gaps[0].text)) + '. ' + esc(en.gaps[0].exploit) + '</div>');
     if (me.gaps[0]) sw.push('<div class="qsw bad"><b>Din svakhet:</b> ' + esc(cap(me.gaps[0].text)) + '.</div>');
     if (sw.length) h += row('Svakheter', sw.join(''));
-    return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + (S.mapName ? ' · ' + esc(S.mapName) : '') + '</span>' + tip('quick') + '</h2>' + h + '</section>';
+    return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + (S.mapName ? ' · ' + esc(S.mapName) : '') + '</span>' + tip('quick') + '<button type="button" class="btn arstart" data-act="autoscroll" title="Ruller rolig nedover planen mens du spiller">' + (AR.isOn() ? 'Stopp auto-rull' : '▶ Auto-rull') + '</button></h2>' + h + '</section>';
   }
 
   /* Live-linje på Kamp-siden: status og «Klar for game»-knappen. */
@@ -521,6 +521,11 @@
     return null;
   }
 
+  /* Bred skjerm: civ-valg og Hurtigoversikt i en fast kolonne til venstre, detaljene ruller til høyre. */
+  function setHeadH() { var hd = document.querySelector('header.top'); if (hd) document.documentElement.style.setProperty('--headh', hd.offsetHeight + 'px'); }
+  window.addEventListener('resize', setHeadH);
+  function kwrap(x) { return x.replace('<!--KSIDE-->', '<div class="kgrid"><div class="kside">').replace('<!--KMAIN-->', '</div><div class="kmain">') + '</div></div>'; }
+
   function vKamp() {
     var me = meCiv(), en = enCiv(), r = A.matchup(me, en);
     var team = teamCivs(), foes = foeCivs(), teamMode = S.nT > 1 || S.nF > 1;
@@ -529,8 +534,8 @@
       'Denne siden gir deg strategi, army og upgrades for akkurat denne kampen, og sier hva du må passe på. Les ovenfra: det viktigste står øverst. Hold pekeren over ' + tip('grades') + ' for forklaring av farger og bokstaver, og over alle ord med prikket strek for å se hva uniten eller upgraden gjør, hva den koster og hvor du får den.');
     h += liveBar();
     if (S.liveNote) h += '<div class="banner"><b>Live:</b> <span>' + esc(S.liveNote) + '</span></div>';
-    h += card('', '1. Velg civs', 'Sett antall spillere på hver side og velg civs. Alt under oppdateres med en gang.', setupHtml(), 'setup');
-    h += quickHtml(me, en, r, team, foes, T);
+    h += '<!--KSIDE-->' + card('', '1. Velg civs', 'Sett antall spillere på hver side og velg civs. Alt under oppdateres med en gang.', setupHtml(), 'setup');
+    h += quickHtml(me, en, r, team, foes, T) + '<!--KMAIN-->';
 
     h += card('', '2. Oversikt: Team Bonuses og det viktigste om hver civ', 'Team Bonus til en spiller gjelder alle på teamet. Bonusteksten står på engelsk, som i spillet. Hold pekeren over «i» ved en civ i boksen over for mer.', overviewHtml(team, foes), 'overview');
 
@@ -541,9 +546,9 @@
 
     if (teamMode) {
       h += '<div class="tabs" style="margin:4px 0 -4px"><button class="chip' + (S.scope === 'meg' ? ' on' : '') + '" data-scope="meg" style="font-size:15px;padding:7px 16px">Min plan mot ' + esc(en.name) + '</button><button class="chip' + (S.scope === 'lag' ? ' on' : '') + '" data-scope="lag" style="font-size:15px;padding:7px 16px">Teamets plan</button></div>';
-      if (S.scope === 'lag') return h + teamDetails(T, team, foes);
+      if (S.scope === 'lag') return kwrap(h + teamDetails(T, team, foes));
     }
-    return h + personalDetails(me, en, r);
+    return kwrap(h + personalDetails(me, en, r));
   }
 
   function personalDetails(me, en, r) {
@@ -637,7 +642,7 @@
         return '<div class="row">' + emblem(m.civ, 30) + '<div class="body"><div class="t" style="font-size:17px">' + esc(m.civ.name) + (m.isMe ? ' <span class="mark acc">Du</span>' : '') + ' <span class="tag">sterkest på ' + A.CAT_NAME[m.fit.key] + '</span></div>' +
           '<div style="margin-top:4px"><span class="mark good">Main army</span> ' + (m.r.core.length ? m.r.core.map(function (x) { return ub(x.line.top.name) + ' ' + g(x.line); }).join(' + ') : '–') + '</div>' +
           (m.r.support.length ? '<div style="margin-top:4px"><span class="mark acc">Støtte</span> ' + m.r.support.map(function (x) { return ub(x.line.top.name); }).join(', ') + '</div>' : '') +
-          (function () { var g0 = A.strategy(model, m.civ, null); return '<div style="margin-top:4px"><span class="mark">Plan</span> ' + esc(g0.early.plan.short) + ' → ' + esc(g0.mid.plan.name) + '</div>'; })() +
+          (function () { var g0 = A.strategy(model, m.civ, null, { map: S.map }); return '<div style="margin-top:4px"><span class="mark">Plan</span> ' + esc(g0.early.plan.short) + ' → ' + esc(g0.mid.plan.name) + '</div>'; })() +
           (m.r.core[0] && m.r.core[0].beats.length ? '<div class="s" style="margin-top:4px">Slår ' + m.r.core[0].beats.map(function (t) { return esc(t.line.top.name); }).join(', ') + '.</div>' : '') + '</div></div>';
       }).join('') + '</div>', 'roles');
 
@@ -1013,7 +1018,8 @@
       else if (!on) b += '<p class="small" style="margin:0 0 10px">Når du slår på, spør appen om tillatelsen «full access». Den brukes til én ting: å kjøre <code>curl</code> mot data.aoe2companion.com (kampen din) og GitHub (patch-data). Appen leser ikke spillet, minnet eller andre filer, og skriver bare midlertidige nedlastinger i temp-mappen.</p><button class="btn pri" data-act="liveon">Slå på live-modus</button>';
       else b += (Live.turboLeft() ? '<p style="margin:0 0 10px"><span class="mark good">Hurtigsjekk</span> hvert 5. sekund, ' + mmss(Live.turboLeft()) + ' igjen. Stopper av seg selv når kampen er funnet.</p><button class="btn" data-act="turbooff">Stopp hurtigsjekk</button> '
           : '<p class="small" style="margin:0 0 10px">Trykk «Klar for game» rett før du starter et game. Da sjekker appen hvert 5. sekund i 5 minutter, så civene er fylt inn nesten med en gang kampen starter.</p><button class="btn pri" data-act="turbo"' + (cfg.profileId ? '' : ' disabled title="Velg spillerprofil først"') + '>Klar for game</button> ') +
-        '<button class="btn" data-act="poll">Sjekk nå</button> <button class="btn" data-act="liveoff">Slå av live-modus</button>';
+        '<button class="btn" data-act="poll">Sjekk nå</button> <button class="btn" data-act="liveoff">Slå av live-modus</button>' +
+        '<p class="small" style="margin:12px 0 0"><label class="archk"><input type="checkbox" data-act="ar-auto"' + (AR.pref.auto ? ' checked' : '') + '> Start auto-rull når et game blir funnet</label> Kamp-siden ruller da rolig nedover planen. Bruker du musa, pauser den, og den fortsetter etter 30 sekunder uten aktivitet.</p>';
       if (st.match) {
         var mt = st.match;
         b += '<div style="margin-top:14px"><span class="lbl">' + (mt.ongoing ? 'Pågående kamp' : 'Siste kamp (ferdig)') + '</span><p style="margin:4px 0 0">' + esc([mt.me.civ].concat(mt.allies.map(function (e) { return e.civ; })).join(', ')) + ' mot ' + esc(mt.enemies.map(function (e) { return e.civ + (e.name ? ' (' + e.name + ')' : ''); }).join(', ')) + (mt.map ? ' på ' + esc(mt.map) : '') + '</p></div>';
@@ -1035,8 +1041,11 @@
     [/^Team-strategi/, 'Team-strategi'], [/^Styrkene/, 'Styrker'], [/^Svakhetene/, 'Svakheter']];
   function render() {
     if (!model) return;
+    if (S.view !== 'kamp' && AR.isOn()) AR.stop();
     hideTip();
     var v = S.view;
+    document.body.setAttribute('data-view', v);
+    setHeadH();
     app.innerHTML = tapText(v === 'folkeslag' ? vFolkeslag() : v === 'kontre' ? vKontre() : v === 'oppgraderinger' ? vOpp() : v === 'rangering' ? vRang() : v === 'live' ? vLive() : vKamp());
     /* Tabeller får kolonnenavn på hver celle, så de kan vises som kort på smal skjerm. */
     Array.prototype.forEach.call(app.querySelectorAll('table:not(.mx)'), function (tb) {
@@ -1263,6 +1272,11 @@
     else if (a === 'liveoff') Live.disable();
     else if (a === 'poll') Live.poll();
     else if (a === 'turbo') Live.turbo(true);
+    else if (a === 'autoscroll') AR.toggle();
+    else if (a === 'ar-pause') AR.pause();
+    else if (a === 'ar-speed') AR.speed();
+    else if (a === 'ar-stop') AR.stop();
+    else if (a === 'ar-auto') { AR.setAuto(!AR.pref.auto); render(); }
     else if (a === 'turbooff') Live.turbo(false);
     else if (a === 'checkdata') Live.checkData(true);
     else if (a === 'profsearch') doProfileSearch();
@@ -1306,8 +1320,64 @@
     if (m.map) { S.mapName = m.map; var mi = mapInfo(m.map); if (mi) S.map = mi.type; var rm = rkMatchMap(m.map); if (rm) { RK.m = rm; RK.l = null; rkSave(); } }
     persist(); go('kamp');
     try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* ikke støttet */ }
-    setTimeout(function () { var q = document.querySelector('.quick'); if (q) window.scrollTo(0, q.getBoundingClientRect().top + window.scrollY - document.querySelector('header.top').offsetHeight - 8); }, 80);
+    setTimeout(function () { var q = document.querySelector('.quick'); if (q) window.scrollTo(0, q.getBoundingClientRect().top + window.scrollY - document.querySelector('header.top').offsetHeight - 8); if (AR.pref.auto) AR.start(); }, 80);
   }
+
+  /* ================= AUTO-RULL på Kamp-siden =================
+     Ruller rolig nedover planen mens du spiller. Rører du mus, tastatur eller skjerm,
+     tar du over, og den fortsetter av seg selv etter 30 sekunder uten aktivitet.
+     Nederst venter den litt og starter igjen fra Hurtigoversikten. */
+  var AR = (function () {
+    var KEY = 'aoe2speider.ar', SPEEDS = [[16, 'Sakte'], [28, 'Normal'], [45, 'Rask']], IDLE = 30000, END = 8000;
+    var pref = { auto: true, speed: 0 };
+    try { var o = JSON.parse(localStorage.getItem(KEY)); if (o) { pref.auto = o.auto !== false; pref.speed = Math.min(2, Math.max(0, +o.speed || 0)); } } catch (e) { /* standardvalg */ }
+    var on = false, paused = false, idleUntil = 0, endAt = 0, raf = 0, last = 0, acc = 0, mx = -1, my = -1, shown = '';
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch (e) { /* huskes ikke */ } }
+    function headH() { var h = document.querySelector('header.top'); return h ? h.offsetHeight : 0; }
+    function quickTop() { var g = document.querySelector('.kgrid'), wide = g && getComputedStyle(g).display === 'grid', q = wide ? g : document.querySelector('.quick'); return q ? Math.max(0, q.getBoundingClientRect().top + window.scrollY - headH() - 8) : 0; }
+    function atBottom() { return window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2; }
+    function secs(t) { return Math.max(0, Math.ceil((t - Date.now()) / 1000)); }
+    function tick(t) {
+      raf = requestAnimationFrame(tick);
+      var dt = last ? Math.min(100, t - last) : 16, now = Date.now(); last = t;
+      if (paused) return ui();
+      if (idleUntil) { if (now < idleUntil) return ui(); idleUntil = 0; }
+      if (endAt) { if (now < endAt) return ui(); endAt = 0; acc = 0; window.scrollTo(0, quickTop()); return ui(); }
+      if (atBottom()) { endAt = now + END; return ui(); }
+      acc += SPEEDS[pref.speed][0] * dt / 1000;
+      var px = Math.floor(acc); if (px >= 1) { acc -= px; window.scrollBy(0, px); }
+      ui();
+    }
+    function activity(e) {
+      if (!on) return;
+      if (e.target && e.target.closest && e.target.closest('#arpill')) return;
+      if (e.type === 'mousemove') { var moved = Math.abs(e.clientX - mx) + Math.abs(e.clientY - my); mx = e.clientX; my = e.clientY; if (moved < 4) return; }
+      idleUntil = Date.now() + IDLE; endAt = 0; ui();
+    }
+    ['wheel', 'pointerdown', 'keydown', 'touchstart', 'mousemove'].forEach(function (ev) { window.addEventListener(ev, activity, { passive: true, capture: true }); });
+    function start() { if (S.view !== 'kamp') return; on = true; paused = false; idleUntil = 0; endAt = 0; last = 0; acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); ui(); }
+    function stop() { on = false; cancelAnimationFrame(raf); raf = 0; ui(); }
+    function ui() {
+      var el = document.getElementById('arpill');
+      if (!on) { if (el) el.hidden = true; shown = ''; return; }
+      if (!el) { el = document.createElement('div'); el.id = 'arpill'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.hidden = false;
+      var state = paused ? 'Pause' : idleUntil ? 'Du styrer · fortsetter om ' + secs(idleUntil) + ' s' : endAt ? 'Nederst · starter fra toppen om ' + secs(endAt) + ' s' : 'Ruller ' + SPEEDS[pref.speed][1].toLowerCase();
+      var key = state + '|' + pref.speed + '|' + paused;
+      if (key === shown) return; shown = key;
+      el.innerHTML = '<span class="ard' + (paused || idleUntil ? '' : ' on') + '"></span><span class="art">Auto-rull: ' + esc(state) + '</span>' +
+        '<button type="button" class="arb" data-act="ar-pause" aria-label="' + (paused ? 'Fortsett' : 'Pause') + '">' + (paused ? '▶' : '❚❚') + '</button>' +
+        '<button type="button" class="arb" data-act="ar-speed" title="Bytt fart">' + SPEEDS[pref.speed][1] + '</button>' +
+        '<button type="button" class="arb" data-act="ar-stop" aria-label="Slå av auto-rull">✕</button>';
+    }
+    return {
+      start: start, stop: stop, isOn: function () { return on; }, pref: pref,
+      toggle: function () { if (on) stop(); else start(); },
+      pause: function () { paused = !paused; idleUntil = 0; last = 0; shown = ''; ui(); },
+      speed: function () { pref.speed = (pref.speed + 1) % SPEEDS.length; save(); shown = ''; ui(); },
+      setAuto: function (v) { pref.auto = !!v; save(); }
+    };
+  })();
 
   document.addEventListener('aoe-pwa', function () { if (model && S.view === 'live') render(); });
 

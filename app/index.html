@@ -193,6 +193,25 @@ pre.diag{background:var(--surface2);border-radius:8px;padding:10px;font-size:12p
 .livebar.fast{border-color:var(--good);background:var(--good-soft)} .livebar .lbtxt{flex:1 1 auto;min-width:0} .livebar .btn{flex:none}
 .livebar .dot{width:10px;height:10px;border-radius:50%;background:#9aa3ad;flex:none} .livebar .dot.on{background:var(--good);box-shadow:0 0 0 3px rgba(46,139,87,.2)}
 .livebar.fast .dot.on{animation:lbp 1s infinite} @media (prefers-reduced-motion:reduce){.livebar .dot{animation:none!important}} @keyframes lbp{50%{box-shadow:0 0 0 6px rgba(46,139,87,.05)}}
+/* ---------- Bred PC-skjerm ---------- */
+@media (min-width:1500px){
+  .top-in{max-width:1880px}
+  body[data-view=kamp] main,body[data-view=folkeslag] main,body[data-view=kontre] main{max-width:1880px}
+  .kgrid{display:grid;grid-template-columns:minmax(600px,46fr) 54fr;gap:16px;align-items:start}
+  .kside{position:sticky;top:calc(var(--headh,96px) + 8px);max-height:calc(100vh - var(--headh,96px) - 16px);overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px;scrollbar-width:thin;overscroll-behavior:contain}
+  .kmain{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .kside .slot{grid-template-columns:76px minmax(0,1fr) auto auto} .kside .slot>.emb{display:none} .kside .nl{display:none} .kside .ns{display:inline}
+  .kside .maprow .chip .muted{display:none} .kside .setup .lbl{white-space:nowrap} .kside .slot label{white-space:nowrap;font-size:12.5px}
+  .kmain .grid2{grid-template-columns:1fr 1fr}
+}
+@media (min-width:2200px){ .kgrid{grid-template-columns:minmax(680px,42fr) 58fr} }
+/* ---------- Auto-rull ---------- */
+#arpill{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:99px;background:var(--surface);border:2px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 32px)}
+#arpill .art{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:600}
+#arpill .ard{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none} #arpill .ard.on{background:var(--good)}
+#arpill .arb{flex:none;border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:99px;min-width:36px;height:34px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.quick>h2 .arstart{margin-left:auto;font-size:13.5px;min-height:34px;padding:4px 14px} .quick>h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.archk{font-weight:600;margin-right:6px} .archk input{vertical-align:-2px;margin-right:6px}
 /* ---------- Hurtigoversikt (Kamp) ---------- */
 .quick{border:2px solid var(--accent)} .quick>h2{margin-bottom:6px}
 .qrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;padding:10px 0;border-top:1px solid var(--line)}
@@ -268,6 +287,7 @@ table.rk td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:m
   .qrow{grid-template-columns:1fr;gap:5px;padding:9px 0} .ql{padding-top:0}
   .qcols{grid-template-columns:1fr} .qplan{gap:5px} .qplan>div{padding:6px 7px;font-size:13.5px}
   .qverdict{font-size:15px;flex-wrap:wrap} .qverdict b{font-size:17px}
+  #arpill{right:8px;left:8px;bottom:calc(66px + env(safe-area-inset-bottom));justify-content:space-between}
   .nl{display:none} .ns{display:inline}
   #nav a{font-size:11.5px;padding:14px 1px 12px}
   .rkf{gap:8px;flex-wrap:nowrap} .rkf .lbl{width:50px;font-size:11px} .rkf .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px} .rkf .chips::-webkit-scrollbar{display:none} .rkf .chip{flex:none;font-size:14.5px;padding:8px 14px}
