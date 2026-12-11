@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.22', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.23', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -1274,7 +1274,8 @@
     else if (a === 'turbo') Live.turbo(true);
     else if (a === 'autoscroll') AR.toggle();
     else if (a === 'ar-pause') AR.pause();
-    else if (a === 'ar-speed') AR.speed();
+    else if (a === 'ar-slower') AR.speed(-1);
+    else if (a === 'ar-faster') AR.speed(1);
     else if (a === 'ar-stop') AR.stop();
     else if (a === 'ar-auto') { AR.setAuto(!AR.pref.auto); render(); }
     else if (a === 'turbooff') Live.turbo(false);
@@ -1328,9 +1329,9 @@
      tar du over, og den fortsetter av seg selv etter 30 sekunder uten aktivitet.
      Nederst venter den litt og starter igjen fra Hurtigoversikten. */
   var AR = (function () {
-    var KEY = 'aoe2speider.ar', SPEEDS = [[16, 'Sakte'], [28, 'Normal'], [45, 'Rask']], IDLE = 30000, END = 8000;
-    var pref = { auto: true, speed: 0 };
-    try { var o = JSON.parse(localStorage.getItem(KEY)); if (o) { pref.auto = o.auto !== false; pref.speed = Math.min(2, Math.max(0, +o.speed || 0)); } } catch (e) { /* standardvalg */ }
+    var KEY = 'aoe2speider.ar', SPEEDS = [[6, 'Svært sakte'], [10, 'Veldig sakte'], [15, 'Sakte'], [20, 'Rolig'], [26, 'Middels']], IDLE = 30000, END = 8000;
+    var pref = { auto: true, speed: 2, v: 2 };
+    try { var o = JSON.parse(localStorage.getItem(KEY)); if (o) { pref.auto = o.auto !== false; pref.speed = o.v === 2 ? Math.min(4, Math.max(0, +o.speed || 0)) : [2, 4, 4][+o.speed || 0] || 2; } } catch (e) { /* standardvalg */ }
     var on = false, paused = false, idleUntil = 0, endAt = 0, raf = 0, last = 0, acc = 0, mx = -1, my = -1, shown = '';
     function save() { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch (e) { /* huskes ikke */ } }
     function headH() { var h = document.querySelector('header.top'); return h ? h.offsetHeight : 0; }
@@ -1362,19 +1363,21 @@
       if (!on) { if (el) el.hidden = true; shown = ''; return; }
       if (!el) { el = document.createElement('div'); el.id = 'arpill'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
       el.hidden = false;
-      var state = paused ? 'Pause' : idleUntil ? 'Du styrer · fortsetter om ' + secs(idleUntil) + ' s' : endAt ? 'Nederst · starter fra toppen om ' + secs(endAt) + ' s' : 'Ruller ' + SPEEDS[pref.speed][1].toLowerCase();
+      var state = paused ? 'Pause' : idleUntil ? 'Du styrer · fortsetter om ' + secs(idleUntil) + ' s' : endAt ? 'Nederst · starter fra toppen om ' + secs(endAt) + ' s' : 'Ruller';
       var key = state + '|' + pref.speed + '|' + paused;
       if (key === shown) return; shown = key;
       el.innerHTML = '<span class="ard' + (paused || idleUntil ? '' : ' on') + '"></span><span class="art">Auto-rull: ' + esc(state) + '</span>' +
         '<button type="button" class="arb" data-act="ar-pause" aria-label="' + (paused ? 'Fortsett' : 'Pause') + '">' + (paused ? '▶' : '❚❚') + '</button>' +
-        '<button type="button" class="arb" data-act="ar-speed" title="Bytt fart">' + SPEEDS[pref.speed][1] + '</button>' +
+        '<button type="button" class="arb" data-act="ar-slower" aria-label="Saktere"' + (pref.speed === 0 ? ' disabled' : '') + '>−</button>' +
+        '<span class="arsp" title="Fart ' + (pref.speed + 1) + ' av ' + SPEEDS.length + '">' + SPEEDS[pref.speed][1] + ' <small>' + (pref.speed + 1) + '/' + SPEEDS.length + '</small></span>' +
+        '<button type="button" class="arb" data-act="ar-faster" aria-label="Raskere"' + (pref.speed === SPEEDS.length - 1 ? ' disabled' : '') + '>+</button>' +
         '<button type="button" class="arb" data-act="ar-stop" aria-label="Slå av auto-rull">✕</button>';
     }
     return {
       start: start, stop: stop, isOn: function () { return on; }, pref: pref,
       toggle: function () { if (on) stop(); else start(); },
       pause: function () { paused = !paused; idleUntil = 0; last = 0; shown = ''; ui(); },
-      speed: function () { pref.speed = (pref.speed + 1) % SPEEDS.length; save(); shown = ''; ui(); },
+      speed: function (d) { pref.speed = Math.min(SPEEDS.length - 1, Math.max(0, pref.speed + d)); save(); shown = ''; ui(); },
       setAuto: function (v) { pref.auto = !!v; save(); }
     };
   })();

@@ -209,6 +209,8 @@ pre.diag{background:var(--surface2);border-radius:8px;padding:10px;font-size:12p
 #arpill{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:99px;background:var(--surface);border:2px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 32px)}
 #arpill .art{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:600}
 #arpill .ard{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none} #arpill .ard.on{background:var(--good)}
+#arpill .arsp{font-size:13px;font-weight:600;white-space:nowrap;min-width:92px;text-align:center} #arpill .arsp small{color:var(--muted);font-weight:500}
+#arpill .arb:disabled{opacity:.4;cursor:default}
 #arpill .arb{flex:none;border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:99px;min-width:36px;height:34px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .quick>h2 .arstart{margin-left:auto;font-size:13.5px;min-height:34px;padding:4px 14px} .quick>h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .archk{font-weight:600;margin-right:6px} .archk input{vertical-align:-2px;margin-right:6px}
@@ -287,7 +289,7 @@ table.rk td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:m
   .qrow{grid-template-columns:1fr;gap:5px;padding:9px 0} .ql{padding-top:0}
   .qcols{grid-template-columns:1fr} .qplan{gap:5px} .qplan>div{padding:6px 7px;font-size:13.5px}
   .qverdict{font-size:15px;flex-wrap:wrap} .qverdict b{font-size:17px}
-  #arpill{right:8px;left:8px;bottom:calc(66px + env(safe-area-inset-bottom));justify-content:space-between}
+  #arpill{right:8px;left:8px;bottom:calc(66px + env(safe-area-inset-bottom));justify-content:space-between;flex-wrap:wrap;border-radius:16px;padding:8px 10px;row-gap:6px} #arpill .art{flex:1 1 calc(100% - 24px);white-space:normal} #arpill .arsp{flex:1 1 auto}
   .nl{display:none} .ns{display:inline}
   #nav a{font-size:11.5px;padding:14px 1px 12px}
   .rkf{gap:8px;flex-wrap:nowrap} .rkf .lbl{width:50px;font-size:11px} .rkf .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px} .rkf .chips::-webkit-scrollbar{display:none} .rkf .chip{flex:none;font-size:14.5px;padding:8px 14px}
