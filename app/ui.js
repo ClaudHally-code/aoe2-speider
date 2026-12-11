@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.24', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.25', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -491,16 +491,20 @@
     };
     h += box('bonus', 'Team Bonuses', '<div class="qcols"><div class="qside mine"><span class="qsh">Ditt team</span>' + tb(team, myW, 'treffer armyen deres') + '</div><div class="qside foe"><span class="qsh">Enemies</span>' + tb(foes, foeW, 'styrker armyen deres') + '</div></div>');
 
-    /* 4. Counters */
+    /* 4. Counters: de farligste unitene fra HVER enemy, med ditt beste svar. I team games kommer trusselen ofte fra en annen enn opponenten din. */
     var cnt = '';
     if (T && T.assign[0] && foes.length > 1) {
       var a0 = T.assign[0];
       cnt += '<div class="qwarn">⚠ Farligst: ' + ub(a0.threat.line.top.name) + ' (' + a0.threat.owners.map(function (o) { return esc(o.name); }).join(', ') + ')' + (a0.best.length ? ' → ' + esc(a0.best[0].isMe ? 'du' : a0.best[0].civ.name) + ' lager ' + ub(a0.best[0].line.top.name) : ' → ingen god counter på teamet') + '</div>';
     }
-    cnt += r.answers.slice(0, 4).map(function (a) {
-      return '<div class="qc"><span class="qcv">' + ub(a.threat.line.top.name) + '</span><span class="arr">→</span><span>' + (a.best.length ? a.best.slice(0, 2).map(function (b) { return gu(b.line); }).join(' <span class="muted">eller</span> ') : '<span class="mark bad">Ingen god counter</span>') + '</span></div>';
+    cnt += foes.map(function (c) {
+      var rr = c === en ? r : A.matchup(me, c);
+      var items = rr.answers.slice(0, foes.length > 1 ? 2 : 4).map(function (a) {
+        return '<div class="qc"><span class="qcv">' + ub(a.threat.line.top.name) + '</span><span class="arr">→</span><span>' + (a.best.length ? a.best.slice(0, 2).map(function (b) { return gu(b.line); }).join(' <span class="muted">eller</span> ') : '<span class="mark bad">Ingen god counter</span>') + '</span></div>';
+      }).join('');
+      return foes.length > 1 ? '<div class="qcf"><div class="qcfh">' + emblem(c, 18) + '<b>' + esc(c.name) + '</b></div>' + items + '</div>' : items;
     }).join('');
-    h += box('counter', 'Counters mot ' + esc(en.name), cnt);
+    h += box('counter', foes.length > 1 ? 'Counters mot hver enemy' : 'Counters mot ' + esc(en.name), cnt);
 
     /* 5. Forvent fra enemies */
     h += box('expect', 'Forvent fra enemies', foes.map(function (c) {
@@ -531,8 +535,8 @@
   function updLiveBar() { var el = document.getElementById('livebar'); if (el) el.outerHTML = liveBar(); }
   /* Kjente maps: type og et kort råd. Ukjente maps (f.eks. Megarandom) endrer ikke valget ditt. */
   var MAPS = [
-    [/^(michi|black ?forest)$/, 'closed', 'Skog skiller lagene: ingen early attack. Boom, gå Castle Age og bruk Siege Onager eller Trebuchet for å kutte gjennom.'],
-    [/^arena$/, 'closed', 'Stone Walls fra start: early rush gir lite. Boom, Fast Castle, og bruk Monks eller Siege til å bryte inn.'],
+    [/^(michi|black ?forest)$/, 'closed', 'Skog skiller lagene: ingen early attack. Boom, gå Castle Age og bruk Siege Onager eller Trebuchet for å kutte gjennom. Forvent tunge units senere: Elephants, Siege og Monks.'],
+    [/^arena$/, 'closed', 'Stone Walls fra start: early rush gir lite. Boom, Fast Castle, og bruk Monks eller Siege til å bryte inn. Forvent tunge units senere: Elephants, Siege og Monks.'],
     [/^(fortress|hideout|fortified ?clearing|enclosed|hill ?fort|amazon ?tunnel|kawasan|cenotes)$/, 'closed', 'Vegger eller tett skog: Fast Castle og boom lønner seg mer enn early rush.'],
     [/^(islands|team ?islands|archipelago|pacific ?islands|bog ?islands|water ?nomad|baltic|scandinavia|migration|mediterranean|four ?lakes|coastal|coastal ?forest|rivers|nile ?delta|yucatan|sea ?of ?ice)$/, 'water', 'Vannkart: Docks og Warships avgjør ofte. Appen dekker ikke Ships.'],
     [/^(nomad|land ?nomad|golden ?pit|arabia|arabian ?desert|steppe|mongolia|highland|budapest|african ?clearing|atacama|acropolis|cliffbound|gold ?rush|lombardia|valley|alpine ?lakes|kilimanjaro|serengeti|ghost ?lake|mountain ?pass|land ?madness|socotra|haboob|wolf ?hill|runestones|marketplace|sacred ?springs|crater|morass|frigid ?lake|hamburger|ravines|kawasan ?valley)$/, 'open', '']

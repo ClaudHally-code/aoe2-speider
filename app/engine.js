@@ -376,7 +376,9 @@
       p.line = function (rootName) { return p.lines.find(function (l) { return l.rootName === rootName; }); };
 
       /* Trusler: det de mest sannsynlig bygger armyen rundt. */
-      var th = p.lines.filter(function (l) { return BASE[l.role]; }).map(function (l) { return { line: l, w: l.score * BASE[l.role] * (l.bonusScore >= 0.5 || l.unique ? 1 : 0.85) * (l.rootName === 'Steppe Lancer' ? 0.8 : 1) }; })
+      /* Unike units er ofte grunnen til at civen velges (Persians War Elephant, Mayans Plumed Archer), så de vektes opp.
+         Svake lines (B eller dårligere) vektes ned, så en middels Crossbowman ikke havner foran en sterk signatur-unit. */
+      var th = p.lines.filter(function (l) { return BASE[l.role]; }).map(function (l) { return { line: l, w: l.score * BASE[l.role] * (l.unique ? 1.05 : l.bonusScore >= 0.5 ? 1 : 0.85) * (l.score < 90 ? 0.9 : 1) * (l.rootName === 'Steppe Lancer' ? 0.8 : 1) }; })
         .sort(function (a, b) { return b.w - a.w; });
       var maxW = th.length ? th[0].w : 1;
       p.threats = th.filter(function (t, i) { return i < 3 || (i < 6 && t.w >= 0.74 * maxW); });
