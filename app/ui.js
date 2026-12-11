@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.23', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.24', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -454,45 +454,67 @@
   /* Hurtigoversikt: svarene man trenger midt i et game, på én skjerm. */
   function quickHtml(me, en, r, team, foes, T) {
     var opt = { map: S.map }, s = A.strategy(model, me, en, opt), se = A.strategy(model, en, me, opt);
-    var closed = S.map === 'closed', ep = s.early.plan, atk = ep.stance === 'Attack' && !closed, foeAtk = se.early.plan.stance === 'Attack' && !closed;
-    var mi = S.mapName ? mapInfo(S.mapName) : null, mnote = mi && mi.note ? mi.note : closed ? 'Lukket kart: Fast Castle og boom lønner seg mer enn early rush.' : S.map === 'water' ? 'Vannkart: Docks og Warships avgjør ofte. Appen dekker ikke Ships.' : '';
+    var closed = S.map === 'closed', water = S.map === 'water', ep = s.early.plan, atk = ep.stance === 'Attack' && !closed, foeAtk = se.early.plan.stance === 'Attack' && !closed;
+    var mi = S.mapName ? mapInfo(S.mapName) : null, mnote = mi && mi.note ? mi.note : closed ? 'Lukket kart: Fast Castle og boom lønner seg mer enn early rush.' : water ? 'Vannkart: Docks og Warships avgjør ofte. Appen dekker ikke Ships.' : '';
     var mainL = r.core[0] && r.core[0].line;
-    var row = function (lbl, body, cls) { return '<div class="qrow' + (cls ? ' ' + cls : '') + '"><div class="ql">' + lbl + '</div><div class="qb">' + body + '</div></div>'; };
-    var gu = function (l) { return '<span style="white-space:nowrap">' + g(l) + ' ' + ub(l.top.name) + '</span>'; };
+    var gu = function (l) { return '<span class="nw">' + g(l) + ' ' + ub(l.top.name) + '</span>'; };
+    /* Én tydelig boks per tema, i den rekkefølgen man trenger dem i et game. */
+    var n = 0, box = function (kind, title, body, extra) { n++; return '<section class="qs qs-' + kind + '"><h3><span class="qn">' + n + '</span>' + title + (extra || '') + '</h3>' + body + '</section>'; };
     var h = '';
-    if (S.mapName || mnote) h += row('Map', '<div class="qmap"><b>' + esc(S.mapName || (closed ? 'Lukket kart' : S.map === 'water' ? 'Vann eller hybrid' : 'Åpent landkart')) + '</b>' + (S.mapName ? ' <span class="tag">' + (closed ? 'lukket' : S.map === 'water' ? 'vann' : 'åpent') + '</span>' : '') + (mnote ? '<span>' + esc(mnote) + '</span>' : '') + '</div>');
-    /* 1. Early attack? */
-    var unitsEarly = ep.root ? ub(ep.root) : '';
-    h += row('Early attack?', '<div class="qverdict ' + (atk ? 'yes' : 'no') + '"><b>' + (atk ? 'JA' : 'NEI') + '</b><span>' + (atk ? esc(ep.short) + (unitsEarly ? ' med ' + unitsEarly : '') : closed ? 'Lukket kart: boom og gå for Castle Age' + (ep.stance === 'Attack' ? '' : ' (' + esc(ep.short) + ')') : esc(ep.short) + ': ' + esc(ep.stance === 'Økonomi' ? 'bygg økonomi og vær klar til å forsvare' : 'spill trygt')) + '</span></div>' +
-      (foeAtk ? '<div class="qwarn">Forvent tidlig attack fra ' + esc(en.name) + ': ' + esc(se.early.plan.short) + (se.early.plan.root ? ' (' + ub(se.early.plan.root) + ')' : '') + '</div>' : (closed ? '<div class="qnote">Ingen av lagene kommer lett til hverandre tidlig. Forvent at ' + esc(en.name) + ' booms også.</div>' : '<div class="qnote">' + esc(en.name) + ' åpner trolig rolig: ' + esc(se.early.plan.short) + '.</div>')));
-    /* 2. Plan */
-    h += row('Plan', (s.stance ? '<div class="qstance"><span class="mark ' + (s.stance.cls || 'acc') + '">' + esc(s.stance.label) + '</span></div>' : '') +
-      '<div class="qplan"><div><span class="qph">Early</span>' + (closed && ep.stance === 'Attack' ? 'Boom / Fast Castle' : esc(ep.short)) + '</div><div><span class="qph">Mid</span>' + esc(s.mid.plan.name) + '</div><div><span class="qph">Late</span>' + esc(s.late.plan.name) + '</div></div>' +
-      (mainL ? '<div class="qnote">Main army: ' + gu(mainL) + (r.support[0] ? ' + ' + ub(r.support[0].line.top.name) : '') + (r.avoid[0] ? ' · Ikke lag ' + esc(r.avoid[0].line.top.name) : '') + '</div>' : ''));
-    if (T && T.members.length > 1) h += row('Teamets roller', T.members.map(function (m) { return '<span class="qrole">' + emblem(m.civ, 20) + '<b>' + esc(m.civ.name) + (m.isMe ? ' (du)' : '') + '</b> ' + esc(A.CAT_NAME[m.fit.key]) + ': ' + ub(m.fit.line.top.name) + '</span>'; }).join(''));
-    /* 3. Team Bonuses */
-    var tb = function (list) { return list.map(function (c) { return '<div class="qtb">' + emblem(c, 20) + '<b>' + esc(c.name) + '</b><span class="en">' + esc(c.team.join(' ') || 'ingen') + '</span></div>'; }).join(''); };
-    h += row('Team Bonuses', '<div class="qcols"><div class="qside mine"><span class="qsh">Ditt team</span>' + tb(team) + '</div><div class="qside foe"><span class="qsh">Enemies</span>' + tb(foes) + '</div></div>');
-    /* 4. Forvent fra enemies */
-    h += row('Forvent fra enemies', foes.map(function (c) {
-      var st = c === en ? se : A.strategy(model, c, null, opt);
-      return '<div class="qexp">' + emblem(c, 20) + '<b>' + esc(c.name) + '</b> <span>' + esc(st.early.plan.short) + ' → ' + esc(st.mid.plan.name) + '</span> <span class="qbest">' + c.threats.slice(0, 2).map(function (t) { return gu(t.line); }).join(' ') + '</span></div>';
-    }).join(''));
-    /* 5. Counters */
-    var cnt = r.answers.slice(0, 4).map(function (a) {
-      return '<div class="qc"><span class="qcv">Mot ' + ub(a.threat.line.top.name) + '</span><span class="arr">→</span><span>' + (a.best.length ? a.best.slice(0, 2).map(function (b) { return gu(b.line); }).join(' eller ') : '<span class="mark bad">Ingen god counter</span>') + '</span></div>';
-    }).join('');
+
+    /* 1. Early strategi: det første du må vite når gamet starter. */
+    var early = '<div class="qverdict ' + (atk ? 'yes' : 'no') + '"><b>' + (atk ? 'ANGRIP' : 'BOOM') + '</b><span>' +
+      (atk ? esc(ep.short) + (ep.root ? ' med ' + ub(ep.root) : '') : closed ? 'Fast Castle, ingen early attack' : esc(ep.short)) + '</span></div>' +
+      (mnote ? '<div class="qline map"><span class="qk">Map</span><span><b>' + esc(S.mapName || (closed ? 'Lukket kart' : water ? 'Vannkart' : 'Åpent kart')) + '</b> · ' + esc(mnote) + '</span></div>' : '') +
+      (foeAtk ? '<div class="qwarn">⚠ ' + esc(en.name) + ' angriper trolig tidlig: ' + esc(se.early.plan.short) + (se.early.plan.root ? ' (' + ub(se.early.plan.root) + ')' : '') + '</div>' : '') +
+      '<div class="qplan"><div class="now"><span class="qph">Early</span>' + (closed && ep.stance === 'Attack' ? 'Boom / Fast Castle' : esc(ep.short)) + '</div><div><span class="qph">Mid</span>' + esc(s.mid.plan.name) + '</div><div><span class="qph">Late</span>' + esc(s.late.plan.name) + '</div></div>';
+    h += box('strat', 'Early strategi', early, s.stance ? ' <span class="mark ' + (s.stance.cls || 'acc') + '">' + esc(s.stance.label) + '</span>' : '');
+
+    /* 2. Fokus: hva du lager og de viktigste punktene, kort. */
+    var foc = mainL ? '<div class="qline big"><span class="qk">Lag</span><span>' + gu(mainL) + (r.support[0] ? ' + ' + gu(r.support[0].line) : '') + '</span></div>' : '';
+    if (r.avoid[0]) foc += '<div class="qline"><span class="qk">Ikke lag</span><span>' + ub(r.avoid[0].line.top.name) + '</span></div>';
+    var pr = personalPrio(me, en, r, T).filter(function (x) { var t = x.head.replace(/<[^>]+>/g, ''); return !/^Lag |^Ikke lag |^Bland inn /.test(t) && !(s.stance && t.indexOf(s.stance.label) === 0) && t.indexOf(ep.short) < 0; }).slice(0, 2);
+    foc += pr.map(function (x) { return '<div class="qpr p-' + x.lvl + '">' + x.head + '</div>'; }).join('');
+    if (T && T.members.length > 1) foc += '<div class="qroles">' + T.members.map(function (m) { return '<span class="qrole' + (m.isMe ? ' me' : '') + '">' + emblem(m.civ, 18) + '<b>' + esc(m.civ.name) + (m.isMe ? ' (du)' : '') + '</b> ' + ub(m.fit.line.top.name) + '</span>'; }).join('') + '</div>';
+    h += box('focus', 'Fokus', foc);
+
+    /* 3. Bonuser: Team Bonuses, med ★ på dem som treffer unitene i dette gamet. */
+    var words = function (lines) { var w = []; lines.forEach(function (l) { if (!l) return; [l.rootName, l.top.name].forEach(function (nm) { String(nm || '').toLowerCase().split(/[^a-z]+/).forEach(function (x) { if (x.length > 3 && ['elite', 'heavy', 'light'].indexOf(x) < 0) w.push(x); }); }); }); return w; };
+    var myW = words((T ? T.members.map(function (m) { return m.fit.line; }) : []).concat(r.core.map(function (c) { return c.line; }), r.support.map(function (c) { return c.line; })));
+    var foeW = words([].concat.apply([], foes.map(function (c) { return c.threats.slice(0, 3).map(function (t) { return t.line; }); })));
+    var hits = function (txt, w) { var t = txt.toLowerCase(); return w.some(function (x) { return t.indexOf(x) >= 0 || t.indexOf(x.replace(/s$/, '')) >= 0; }); };
+    var tb = function (list, w, mark) {
+      return list.map(function (c) {
+        var txt = c.team.join(' ') || 'ingen', star = c.team.length && hits(txt, w);
+        return { star: star, html: '<div class="qtb' + (star ? ' star' : '') + '">' + emblem(c, 18) + '<b>' + esc(c.name) + '</b> <span class="en">' + esc(txt) + '</span>' + (star ? ' <span class="qstar">★ ' + mark + '</span>' : '') + '</div>' };
+      }).sort(function (a, b) { return (b.star ? 1 : 0) - (a.star ? 1 : 0); }).map(function (x) { return x.html; }).join('');
+    };
+    h += box('bonus', 'Team Bonuses', '<div class="qcols"><div class="qside mine"><span class="qsh">Ditt team</span>' + tb(team, myW, 'treffer armyen deres') + '</div><div class="qside foe"><span class="qsh">Enemies</span>' + tb(foes, foeW, 'styrker armyen deres') + '</div></div>');
+
+    /* 4. Counters */
+    var cnt = '';
     if (T && T.assign[0] && foes.length > 1) {
       var a0 = T.assign[0];
-      cnt = '<div class="qwarn">Farligst: ' + ub(a0.threat.line.top.name) + ' fra ' + a0.threat.owners.map(function (o) { return esc(o.name); }).join(' og ') + (a0.best.length ? '. Best svar: ' + esc(a0.best[0].civ.name) + (a0.best[0].isMe ? ' (du)' : '') + ' med ' + ub(a0.best[0].line.top.name) : '. Ingen god counter på teamet') + '.</div>' + cnt;
+      cnt += '<div class="qwarn">⚠ Farligst: ' + ub(a0.threat.line.top.name) + ' (' + a0.threat.owners.map(function (o) { return esc(o.name); }).join(', ') + ')' + (a0.best.length ? ' → ' + esc(a0.best[0].isMe ? 'du' : a0.best[0].civ.name) + ' lager ' + ub(a0.best[0].line.top.name) : ' → ingen god counter på teamet') + '</div>';
     }
-    h += row('Counters mot ' + esc(en.name), cnt);
-    /* 6. Styrker og svakheter */
+    cnt += r.answers.slice(0, 4).map(function (a) {
+      return '<div class="qc"><span class="qcv">' + ub(a.threat.line.top.name) + '</span><span class="arr">→</span><span>' + (a.best.length ? a.best.slice(0, 2).map(function (b) { return gu(b.line); }).join(' <span class="muted">eller</span> ') : '<span class="mark bad">Ingen god counter</span>') + '</span></div>';
+    }).join('');
+    h += box('counter', 'Counters mot ' + esc(en.name), cnt);
+
+    /* 5. Forvent fra enemies */
+    h += box('expect', 'Forvent fra enemies', foes.map(function (c) {
+      var st = c === en ? se : A.strategy(model, c, null, opt);
+      return '<div class="qexp">' + emblem(c, 18) + '<b>' + esc(c.name) + '</b> <span>' + esc(st.early.plan.short) + ' → ' + esc(st.mid.plan.name) + '</span> <span class="qbest">' + c.threats.slice(0, 2).map(function (t) { return gu(t.line); }).join(' ') + '</span></div>';
+    }).join(''));
+
+    /* 6. Svakheter */
     var sw = [];
-    if (en.gaps[0]) sw.push('<div class="qsw good"><b>Utnytt:</b> ' + esc(cap(en.gaps[0].text)) + '. ' + esc(en.gaps[0].exploit) + '</div>');
-    if (me.gaps[0]) sw.push('<div class="qsw bad"><b>Din svakhet:</b> ' + esc(cap(me.gaps[0].text)) + '.</div>');
-    if (sw.length) h += row('Svakheter', sw.join(''));
-    return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + (S.mapName ? ' · ' + esc(S.mapName) : '') + '</span>' + tip('quick') + '<button type="button" class="btn arstart" data-act="autoscroll" title="Ruller rolig nedover planen mens du spiller">' + (AR.isOn() ? 'Stopp auto-rull' : '▶ Auto-rull') + '</button></h2>' + h + '</section>';
+    if (en.gaps[0]) sw.push('<div class="qsw good"><b>Utnytt:</b> ' + esc(cap(en.gaps[0].text)) + '</div>');
+    if (me.gaps[0]) sw.push('<div class="qsw bad"><b>Din svakhet:</b> ' + esc(cap(me.gaps[0].text)) + '</div>');
+    if (sw.length) h += box('weak', 'Svakheter', sw.join(''));
+
+    return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + (S.mapName ? ' · ' + esc(S.mapName) : '') + '</span>' + tip('quick') + '<button type="button" class="btn arstart" data-act="autoscroll" title="Ruller rolig nedover planen mens du spiller">' + (AR.isOn() ? 'Stopp auto-rull' : '▶ Auto-rull') + '</button></h2><div class="qstack">' + h + '</div></section>';
   }
 
   /* Live-linje på Kamp-siden: status og «Klar for game»-knappen. */
@@ -967,15 +989,15 @@
       return '<tr class="rkr' + inGame + '" data-civ="' + esc(r.c.key) + '"><td class="rkn">' + r.rank + '</td><td class="rkc">' + emblem(r.c, 28) + '<span>' + esc(r.c.name) + '</span></td>' +
         '<td class="rkt">' + (r.tier ? '<span class="g g' + r.tier + '">' + r.tier + '</span>' : '') + '</td>' +
         '<td class="rkp"><b class="' + (r.p >= 0.5 ? 'up' : 'dn') + '">' + pct(r.p) + ' %</b><span class="rkbar"><i style="' + (d >= 0 ? 'left:50%' : 'right:50%') + ';width:' + wbar.toFixed(1) + '%" class="' + (d >= 0 ? 'up' : 'dn') + '"></i></span></td>' +
-        '<td class="rkm">±' + pct(r.moe) + '</td><td class="rkg2">' + r.n.toLocaleString('nb-NO') + '</td></tr>';
+        '<td class="rkm"><span class="rksure ' + (r.moe <= 0.025 ? 'hi' : r.moe <= 0.045 ? 'mid' : 'lo') + '" title="Feilmargin ±' + pct(r.moe) + ' prosentpoeng">' + (r.moe <= 0.025 ? 'Høy' : r.moe <= 0.045 ? 'Middels' : 'Lav') + '</span></td><td class="rkg2">' + r.n.toLocaleString('nb-NO') + '</td></tr>';
     };
-    var head = '<thead><tr><th>#</th><th>Civ</th><th>Tier</th><th>Vinner</th><th>Usikkerhet</th><th>Kamper</th></tr></thead>';
+    var head = '<thead><tr><th>#</th><th>Civ</th><th>Tier</th><th>Vinner</th><th>Sikkerhet</th><th>Kamper</th></tr></thead>';
     var lim = RK.all || !narrow() ? good.length : 15;
     h += '<section class="card rklist"><h2>' + esc(modeName(lad)) + (em !== '*' ? ' på ' + esc(em) : '') + (RK.b !== '*' ? ', rating ' + esc(bn[RK.b] || RK.b) : '') + tip('rank') + '</h2>' +
       '<div class="tw"><table class="rk">' + head + '<tbody>' + good.slice(0, lim).map(row).join('') + '</tbody></table></div>' +
       (lim < good.length ? '<button class="btn" data-act="rkall" style="margin-top:10px;width:100%">Vis alle ' + good.length + ' civs</button>' : '') +
       (thin.length ? '<p class="small muted" style="margin:12px 0 0">For få kamper til å rangere (under 40): ' + thin.map(function (r) { return esc(r.c.name) + ' (' + r.n + ')'; }).join(', ') + '.</p>' : '') + '</section>';
-    h += card('', 'Slik leser du listen', '', '<ul class="clean"><li><b>Vinner</b> er hvor ofte civen vant kampene sine. 50 % er gjennomsnittet. Over 52 % er sterkt, under 48 % er svakt.</li><li><b>Usikkerhet</b> sier hvor mye tallet kan bomme. ±2 betyr at riktig verdi trolig ligger 2 prosentpoeng over eller under.</li><li><b>Tier</b> sammenligner civene med hverandre: S er blant de klart beste, D blant de klart svakeste. Tier og rekkefølgen tar også hensyn til antall kamper: civs med få kamper trekkes mot 50 %, så de ikke havner øverst ved flaks.</li><li>Tallene kommer fra et utvalg ranked-kamper siden patch ' + esc(RANKS.patch) + ', hentet fra spillets offentlige API og regnet ut av appen. Civs som vinner mye, er ofte sterke på akkurat det mapet, men spilleren betyr mer enn civen.</li></ul>');
+    h += card('', 'Slik leser du listen', '', '<ul class="clean"><li><b>Vinner</b> er hvor ofte civen vant kampene sine. 50 % er gjennomsnittet. Over 52 % er sterkt, under 48 % er svakt.</li><li><b>Sikkerhet</b> sier hvor mye du kan stole på tallet. <b>Høy</b>: mange kamper, tallet bommer med høyst 2–3 prosentpoeng. <b>Middels</b>: kan bomme med opptil 4–5. <b>Lav</b>: få kamper, se det som en pekepinn. Hold pekeren over for nøyaktig feilmargin.</li><li><b>Tier</b> sammenligner civene med hverandre: S er blant de klart beste, D blant de klart svakeste. Tier og rekkefølgen tar også hensyn til antall kamper: civs med få kamper trekkes mot 50 %, så de ikke havner øverst ved flaks.</li><li>Tallene kommer fra et utvalg ranked-kamper siden patch ' + esc(RANKS.patch) + ', hentet fra spillets offentlige API og regnet ut av appen. Civs som vinner mye, er ofte sterke på akkurat det mapet, men spilleren betyr mer enn civen.</li></ul>');
     return h;
   }
 
