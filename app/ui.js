@@ -49,7 +49,7 @@
     overview: '<b class="t">Oversikten</b>Grønn ramme er ditt team, rød er enemies.<br><br><b>Team Bonus</b> er en fordel civen gir til <i>alle</i> på teamet sitt, også seg selv. Les Team Bonuses til enemies: de sier ofte hva teamet deres satser på.<br><br><b>Best på</b> er de to sterkeste unitene med karakter.' + GL,
     combo: '<b class="t">Team-combos</b>En combo er noe to eller flere civs får til sammen, eller noe én civ får tidligere enn alle andre.<br><br>Grønn boks: combos teamet ditt kan bruke. Rød boks: combos enemies har, med hvordan dere forsvarer dere.<div class="lg"><span class="mark bad">Kritisk</span><span>Kan avgjøre kampen tidlig.</span></div><div class="lg"><span class="mark warn">Viktig</span><span>Tydelig fordel.</span></div><div class="lg"><span class="mark acc">Tips</span><span>Liten fordel, greit å vite.</span></div>Combos finnes automatisk fra bonuser og tech-trær i gjeldende patch.',
     civcard: '<b class="t">Kortene</b>Hvert kort viser de tre unitene civen er best på, med karakter og kort begrunnelse.' + GL + 'Klikk på et kort for full forklaring.',
-    rank: '<b class="t">Tier list</b>Sortert etter vinnerprosent, justert for antall kamper. Trykk på en civ for styrker, svakheter og counter.<div class="lg"><span class="g gS">S</span><span>Vinner klart mer enn snittet (over 53 % justert).</span></div><div class="lg"><span class="g gA">A</span><span>Over snittet.</span></div><div class="lg"><span class="g gB">B</span><span>Rundt 50 %.</span></div><div class="lg"><span class="g gC">C</span><span>Under snittet.</span></div><div class="lg"><span class="g gD">D</span><span>Vinner klart sjeldnere enn snittet.</span></div>Grønn kant: civ på ditt team. Rød kant: enemy.',
+    rank: '<b class="t">Tier list</b>Sortert etter vinnerprosent, justert for antall kamper. Trykk på en civ for styrker, svakheter og counter.<div class="lg"><span class="g gS">S</span><span>Blant de klart beste akkurat nå.</span></div><div class="lg"><span class="g gA">A</span><span>Bedre enn de fleste.</span></div><div class="lg"><span class="g gB">B</span><span>Midt på treet, rundt 50 %.</span></div><div class="lg"><span class="g gC">C</span><span>Svakere enn de fleste.</span></div><div class="lg"><span class="g gD">D</span><span>Blant de klart svakeste akkurat nå.</span></div>Tier sammenligner civene med hverandre, og krever at forskjellen er merkbar (minst 1,5 prosentpoeng for S og D).Grønn kant: civ på ditt team. Rød kant: enemy.',
     quick: '<b class="t">Hurtigoversikt</b>Det viktigste for akkurat dette gamet, kort nok til å lese midt i kampen. Trykk på en unit for counter og stats. Detaljene står lenger ned på siden.',
     lines: '<b class="t">Unit lines</b>En unit line er én unit med upgradene sine, for eksempel Knight → Cavalier → Paladin. Karakteren gjelder det siste trinnet civen kan nå.' + GL
   };
@@ -873,7 +873,14 @@
       rows.push({ c: c, n: n, w: w, p: p, adj: adj, moe: moe, pick: tot ? n / tot : 0 });
     });
     rows.sort(function (a, b) { return b.adj - a.adj; });
-    rows.forEach(function (r, i) { r.rank = i + 1; r.tier = r.n < 40 ? null : r.adj >= 0.53 ? 'S' : r.adj >= 0.515 ? 'A' : r.adj >= 0.485 ? 'B' : r.adj >= 0.47 ? 'C' : 'D'; });
+    /* Tier etter hvor langt civen ligger fra de andre (z-verdi), men bare når forskjellen også er merkbar. */
+    var ok = rows.filter(function (r) { return r.n >= 40; }), mu = 0, sd = 0;
+    ok.forEach(function (r) { mu += r.adj / ok.length; });
+    ok.forEach(function (r) { sd += (r.adj - mu) * (r.adj - mu) / Math.max(1, ok.length - 1); }); sd = Math.sqrt(sd) || 0.01;
+    rows.forEach(function (r, i) {
+      var z = (r.adj - mu) / sd; r.rank = i + 1;
+      r.tier = r.n < 40 ? null : z >= 1.3 && r.adj >= 0.515 ? 'S' : z >= 0.5 && r.adj >= 0.505 ? 'A' : z <= -1.3 && r.adj <= 0.485 ? 'D' : z <= -0.5 && r.adj <= 0.495 ? 'C' : 'B';
+    });
     return { rows: rows, games: tot };
   }
   function vRang() {
@@ -915,7 +922,7 @@
       '<div class="tw"><table class="rk">' + head + '<tbody>' + good.slice(0, lim).map(row).join('') + '</tbody></table></div>' +
       (lim < good.length ? '<button class="btn" data-act="rkall" style="margin-top:10px;width:100%">Vis alle ' + good.length + ' civs</button>' : '') +
       (thin.length ? '<p class="small muted" style="margin:12px 0 0">For få kamper til å rangere (under 40): ' + thin.map(function (r) { return esc(r.c.name) + ' (' + r.n + ')'; }).join(', ') + '.</p>' : '') + '</section>';
-    h += card('', 'Slik leser du listen', '', '<ul class="clean"><li><b>Vinner</b> er hvor ofte civen vant kampene sine. 50 % er gjennomsnittet. Over 52 % er sterkt, under 48 % er svakt.</li><li><b>Usikkerhet</b> sier hvor mye tallet kan bomme. ±2 betyr at riktig verdi trolig ligger 2 prosentpoeng over eller under.</li><li><b>Tier</b> og rekkefølgen tar hensyn til antall kamper: civs med få kamper trekkes mot 50 %, så de ikke havner øverst ved flaks.</li><li>Tallene kommer fra et utvalg ranked-kamper siden patch ' + esc(RANKS.patch) + ', hentet fra spillets offentlige API og regnet ut av appen. Civs som vinner mye, er ofte sterke på akkurat det mapet, men spilleren betyr mer enn civen.</li></ul>');
+    h += card('', 'Slik leser du listen', '', '<ul class="clean"><li><b>Vinner</b> er hvor ofte civen vant kampene sine. 50 % er gjennomsnittet. Over 52 % er sterkt, under 48 % er svakt.</li><li><b>Usikkerhet</b> sier hvor mye tallet kan bomme. ±2 betyr at riktig verdi trolig ligger 2 prosentpoeng over eller under.</li><li><b>Tier</b> sammenligner civene med hverandre: S er blant de klart beste, D blant de klart svakeste. Tier og rekkefølgen tar også hensyn til antall kamper: civs med få kamper trekkes mot 50 %, så de ikke havner øverst ved flaks.</li><li>Tallene kommer fra et utvalg ranked-kamper siden patch ' + esc(RANKS.patch) + ', hentet fra spillets offentlige API og regnet ut av appen. Civs som vinner mye, er ofte sterke på akkurat det mapet, men spilleren betyr mer enn civen.</li></ul>');
     return h;
   }
 
