@@ -128,6 +128,8 @@
   }
   function start() { stop(); running = true; Promise.resolve(poll()).then(schedule, schedule); }
   function stop() { running = false; if (timer) clearTimeout(timer); timer = null; }
+  /* Mobil setter appen på pause i bakgrunnen. Sjekk med en gang når den vises igjen. */
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && running) Promise.resolve(poll()).then(schedule, schedule); });
   function turbo(on) {
     turboUntil = on === false ? 0 : Date.now() + TURBO_MS;
     if (turboUntil && !running && (st.app || WEB) && cfg.profileId) { cfg.on = true; write(); start(); }

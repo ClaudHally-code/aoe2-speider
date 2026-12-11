@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.18', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.19', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -497,7 +497,8 @@
   function mmss(ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function liveBar() {
     var st = Live.state, cfg = Live.cfg;
-    if (!(st.app || st.web) || !cfg.profileId) return '<div id="livebar" hidden></div>';
+    if (!(st.app || st.web)) return '<div id="livebar" hidden></div>';
+    if (!cfg.profileId) return '<div id="livebar" class="livebar"><span class="dot"></span><span class="lbtxt">Vil du at civene fylles inn automatisk når du starter et game?</span><a class="btn pri" href="#live">Legg inn spillernavn</a></div>';
     var on = Live.isOn(), left = Live.turboLeft(), m = st.match;
     var txt = !on ? 'Live er av' : left ? 'Ser etter kampen din hvert 5. sekund · ' + mmss(left) + ' igjen' : m && m.ongoing ? 'I kamp: fylt inn automatisk' : 'Live: venter på kamp (sjekker hvert 20. sekund)';
     var btn = left ? '<button class="btn" data-act="turbooff">Stopp</button>' : '<button class="btn pri" data-act="turbo">Klar for game</button>';
@@ -948,7 +949,8 @@
   /* ================= LIVE OG DATA ================= */
   function vLive() {
     var st = Live.state, cfg = Live.cfg, m = model.meta;
-    var h = intro('Live og data', 'Her ser du hvilken patch tallene kommer fra, og du kan slå på live-modus som fyller inn civene fra kampen din automatisk.');
+    var h = intro('Live og data', 'Legg inn spillernavnet ditt og slå på live-modus, så fyller appen inn civene automatisk når du starter et game.');
+    h += '<!--LIVECARD-->';
     h += card('', 'Patch-data: hvor kommer tallene fra?', 'Appen bruker patch ' + esc(m.patch) + ', datert ' + esc(fmtDate(m.date)) + '.' + (m.override ? ' Oppdatert automatisk.' : ''),
       '<p class="small muted" style="margin:0 0 10px">Units, tech-trær, kostnader og bonustekster hentes fra det åpne datasettet til aoe2techtree (SiegeEngineers), som oppdateres ved hver patch. Karakterer, trusler og anbefalinger regnes ut på nytt fra disse dataene hver gang appen starter. Counter-reglene og forklaringene til standard-upgrades (Bloodlines, Bracer og lignende) er skrevet for patch 188329 og endres ikke av seg selv.</p>' +
       '<p style="margin:0 0 10px"><b>App-versjon ' + APP_VERSION + '</b> <span class="muted">(' + APP_DATE + (st.web ? (window.AOE_HOSTED ? ', nettversjon som oppdaterer seg selv' : ', nedlastet fil') : '') + ')</span></p>' +
@@ -974,16 +976,16 @@
       b += '<p class="small muted" style="margin:10px 0 0">Uten live-modus velger du civs selv under Kamp. Det tar noen sekunder på lasteskjermen.</p>';
     } else {
       var on = Live.isOn();
-      b += '<p style="margin:0 0 10px">Status: ' + (on ? '<span class="mark good">På</span>' : '<span class="mark">Av</span>') + (st.lastPoll ? ' <span class="small muted">sist sjekket ' + esc(new Date(st.lastPoll).toLocaleTimeString('no')) + '</span>' : '') + '</p>';
+      b += '<div><span class="lbl">1. Ditt spillernavn</span><p style="margin:4px 0 8px">' + (cfg.profileId ? '<b>' + esc(cfg.profileName || 'Profil') + '</b> <span class="muted">ID ' + esc(cfg.profileId) + '</span>' : '<span class="muted">Ikke valgt ennå. Skriv navnet ditt i AoE2, trykk Søk og velg deg selv i listen. Det lagres på denne enheten.</span>') + '</p>' +
+        '<div class="picker"><div class="pick"><label for="prof-q">Søk på spillernavn, eller lim inn profil-ID</label><input type="text" id="prof-q" maxlength="40" placeholder="Navnet ditt i spillet" autocomplete="off"></div><button class="btn" data-act="profsearch"' + (on || st.web ? '' : ' disabled') + '>' + (S.searching ? 'Søker …' : 'Søk') + '</button></div>';
+      if (S.profiles) b += '<div class="chips" style="margin-top:10px">' + (S.profiles.length ? S.profiles.map(function (p) { return '<button class="chip" data-prof="' + esc(p.id) + '" data-name="' + esc(p.name) + '">' + esc(p.name) + (p.country ? ' · ' + esc(p.country.toUpperCase()) : '') + (p.games ? ' · ' + esc(p.games) + ' kamper' : '') + '</button>'; }).join('') : '<span class="muted small">Ingen treff. Prøv profil-ID-en fra adressen til profilen din på aoe2companion.com.</span>') + '</div>';
+      b += '</div>';
+      b += '<div style="margin-top:16px"><span class="lbl">2. Live-modus</span></div><p style="margin:4px 0 10px">Status: ' + (on ? '<span class="mark good">På</span>' : '<span class="mark">Av</span>') + (st.lastPoll ? ' <span class="small muted">sist sjekket ' + esc(new Date(st.lastPoll).toLocaleTimeString('no')) + '</span>' : '') + '</p>';
       if (!on && st.web) b += '<p class="small" style="margin:0 0 10px">Når du slår på, spør appen aoe2companion om kampen din hvert 20. sekund, direkte fra nettleseren. Ingenting installeres, og appen leser ikke spillet.</p><button class="btn pri" data-act="liveon">Slå på live-modus</button>';
       else if (!on) b += '<p class="small" style="margin:0 0 10px">Når du slår på, spør appen om tillatelsen «full access». Den brukes til én ting: å kjøre <code>curl</code> mot data.aoe2companion.com (kampen din) og GitHub (patch-data). Appen leser ikke spillet, minnet eller andre filer, og skriver bare midlertidige nedlastinger i temp-mappen.</p><button class="btn pri" data-act="liveon">Slå på live-modus</button>';
       else b += (Live.turboLeft() ? '<p style="margin:0 0 10px"><span class="mark good">Hurtigsjekk</span> hvert 5. sekund, ' + mmss(Live.turboLeft()) + ' igjen. Stopper av seg selv når kampen er funnet.</p><button class="btn" data-act="turbooff">Stopp hurtigsjekk</button> '
           : '<p class="small" style="margin:0 0 10px">Trykk «Klar for game» rett før du starter et game. Da sjekker appen hvert 5. sekund i 5 minutter, så civene er fylt inn nesten med en gang kampen starter.</p><button class="btn pri" data-act="turbo"' + (cfg.profileId ? '' : ' disabled title="Velg spillerprofil først"') + '>Klar for game</button> ') +
         '<button class="btn" data-act="poll">Sjekk nå</button> <button class="btn" data-act="liveoff">Slå av live-modus</button>';
-      b += '<div style="margin-top:14px"><span class="lbl">Spillerprofil</span><p style="margin:4px 0 8px">' + (cfg.profileId ? '<b>' + esc(cfg.profileName || 'Profil') + '</b> <span class="muted">ID ' + esc(cfg.profileId) + '</span>' : '<span class="muted">Ikke valgt ennå.</span>') + '</p>' +
-        '<div class="picker"><div class="pick"><label for="prof-q">Søk på spillernavn, eller lim inn profil-ID</label><input type="text" id="prof-q" maxlength="40" placeholder="Navnet ditt i spillet" autocomplete="off"></div><button class="btn" data-act="profsearch"' + (on || st.web ? '' : ' disabled') + '>' + (S.searching ? 'Søker …' : 'Søk') + '</button></div>';
-      if (S.profiles) b += '<div class="chips" style="margin-top:10px">' + (S.profiles.length ? S.profiles.map(function (p) { return '<button class="chip" data-prof="' + esc(p.id) + '" data-name="' + esc(p.name) + '">' + esc(p.name) + (p.country ? ' · ' + esc(p.country.toUpperCase()) : '') + (p.games ? ' · ' + esc(p.games) + ' kamper' : '') + '</button>'; }).join('') : '<span class="muted small">Ingen treff. Prøv profil-ID-en fra adressen til profilen din på aoe2companion.com.</span>') + '</div>';
-      b += '</div>';
       if (st.match) {
         var mt = st.match;
         b += '<div style="margin-top:14px"><span class="lbl">' + (mt.ongoing ? 'Pågående kamp' : 'Siste kamp (ferdig)') + '</span><p style="margin:4px 0 0">' + esc([mt.me.civ].concat(mt.allies.map(function (e) { return e.civ; })).join(', ')) + ' mot ' + esc(mt.enemies.map(function (e) { return e.civ + (e.name ? ' (' + e.name + ')' : ''); }).join(', ')) + (mt.map ? ' på ' + esc(mt.map) : '') + '</p></div>';
@@ -993,7 +995,7 @@
     }
     if (st.error) b += '<p class="tag bad" style="margin-top:12px;white-space:normal">' + esc(st.error) + '</p>';
     if ((st.app || st.web) && st.raw) b += '<details style="margin-top:12px"><summary class="small muted">Feilsøking: siste svar fra nettet</summary><pre class="diag">' + esc(st.raw) + '</pre></details>';
-    h += card('', 'Live-modus: fyll inn civs automatisk', 'Henter kampen du er i, og setter opp begge team for deg, også i team games.', b);
+    h = h.replace('<!--LIVECARD-->', card('', 'Live-modus: fyll inn civs automatisk', 'Henter kampen du er i, og setter opp begge team for deg, også i team games.', b));
 
     h += card('', 'Hva live-modus kan og ikke kan', '', '<ul class="clean"><li>Age of Empires II har ikke et offisielt live-API slik League of Legends har. Appen spør derfor fellesskapstjenesten aoe2companion hvert 20. sekund om kampen din.</li><li>Civene dukker normalt opp kort tid etter at kampen har startet. Du ser dem uansett på lasteskjermen, så manuelt valg er like raskt.</li><li>Appen ser ikke hva enemyen bygger underveis. Det må du scoute selv. Anbefalingene viser hva civen er sterkest på i gjeldende patch.</li><li>Tjenesten er uoffisiell og kan endre seg eller være nede. Da virker alt annet i appen som før.</li></ul>');
     return h;
