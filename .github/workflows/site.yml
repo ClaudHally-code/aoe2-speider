@@ -1,0 +1,70 @@
+name: Oppdater og publiser AoE2 Speider
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * *'   # hver natt kl. 03:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # Ny patch-data og ny tier list: bare ved nattlig kjøring eller når den startes manuelt.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Se etter ny patch
+        id: data
+        run: python3 -I tools/update_data.py
+      - name: Samle kampdata til tier list
+        run: |
+          EPOCH=$(date -u -d "${{ steps.data.outputs.date }}" +%s)
+          python3 -I tools/collect.py app/data/ranks.json --players 3000 \
+            --patch-epoch "$EPOCH" --patch-name "${{ steps.data.outputs.patch }}" --max-minutes 50
+          rm -f app/data/ranks.json.state
+      - name: Lagre endringer
+        run: |
+          git config user.name "AoE2 Speider (automatisk)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/data
+          if git diff --cached --quiet; then echo "Ingen endringer"; exit 0; fi
+          git commit -m "Automatisk: patch ${{ steps.data.outputs.patch }}, ny tier list"
+          git push
+
+  deploy:
+    needs: update
+    if: always() && (needs.update.result == 'success' || needs.update.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bygg nettstedet
+        run: python3 -I tools/build_site.py _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Publiser
+        id: pages
+        uses: actions/deploy-pages@v4

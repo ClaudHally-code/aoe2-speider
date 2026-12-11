@@ -1,0 +1,21 @@
+{
+  "name": "AoE2 Speider",
+  "short_name": "AoE2 Speider",
+  "description": "Kamphjelper for Age of Empires II: DE. Civ-matchups, counter, upgrades og tier list etter siste patch.",
+  "lang": "nb",
+  "start_url": "./#kamp",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eceff3",
+  "theme_color": "#1d5cab",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Kamp", "url": "./#kamp" },
+    { "name": "Counter", "url": "./#kontre" },
+    { "name": "Tier list", "url": "./#rangering" }
+  ]
+}
