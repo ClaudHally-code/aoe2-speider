@@ -210,7 +210,9 @@
 
     /* ---------- Late game ---------- */
     var mu = en ? A.matchup(me, en) : null;
-    var main = mu && mu.core[0] ? mu.core[0].line : me.lines.filter(function (l) { return A.CORE[l.role]; })[0];
+    /* Uten opponent: det civen oftest bygger armyen rundt (første trussel), ikke bare høyeste score. */
+    var thMain = (me.threats || []).map(function (t) { return t.line; }).filter(function (l) { return A.CORE[l.role] && l.rootName !== 'Camel Scout'; })[0];
+    var main = mu && mu.core[0] ? mu.core[0].line : thMain || me.lines.filter(function (l) { return A.CORE[l.role] && l.rootName !== 'Camel Scout'; })[0];
     var trash = ['Spearman', 'Skirmisher', 'Scout Cavalry'].map(function (r) { return me.line(r); }).filter(Boolean).sort(function (a, b) { return b.score - a.score; });
     var sup = mu && mu.support[0] ? mu.support[0].line : trash[0];
     var siege = me.lines.filter(function (l) { return (l.role === 'ram' || l.role === 'mango' || l.role === 'bbc') && l.score >= 76; })[0];

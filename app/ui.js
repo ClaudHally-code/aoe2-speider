@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.25', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.26', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -514,8 +514,8 @@
 
     /* 6. Svakheter */
     var sw = [];
-    if (en.gaps[0]) sw.push('<div class="qsw good"><b>Utnytt:</b> ' + esc(cap(en.gaps[0].text)) + '</div>');
-    if (me.gaps[0]) sw.push('<div class="qsw bad"><b>Din svakhet:</b> ' + esc(cap(me.gaps[0].text)) + '</div>');
+    if (en.gaps[0] && en.gaps[0].imp >= 3) sw.push('<div class="qsw good"><b>Utnytt:</b> ' + esc(cap(en.gaps[0].text)) + '</div>');
+    if (me.gaps[0] && me.gaps[0].imp >= 3) sw.push('<div class="qsw bad"><b>Din svakhet:</b> ' + esc(cap(me.gaps[0].text)) + '</div>');
     if (sw.length) h += box('weak', 'Svakheter', sw.join(''));
 
     return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + (S.mapName ? ' · ' + esc(S.mapName) : '') + '</span>' + tip('quick') + '<button type="button" class="btn arstart" data-act="autoscroll" title="Ruller rolig nedover planen mens du spiller">' + (AR.isOn() ? 'Stopp auto-rull' : '▶ Auto-rull') + '</button></h2><div class="qstack">' + h + '</div></section>';

@@ -29,18 +29,18 @@
     pike:   [0, 1, 0, 0, -1, -2, 0, -2, -1, 2, 2, 1, 2, 0, 1, -2, -2, 0, 0],
     shock:  [-2, 1, -1, 0, -1, 2, 2, -1, 0, 0, -1, -1, -1, 0, 1, 2, 2, 2, 2],
     rinf:   [1, 2, 1, 1, 0, -2, 1, -1, -2, 0, -1, 0, 0, -1, 1, -2, -1, 0, 0],
-    archer: [2, 2, 2, -2, 1, 0, -2, 0, 0, -1, -1, 0, 1, -1, -2, -2, 0, 0, 1],
+    archer: [2, 2, 2, -2, 1, 0, -2, 0, 0, -1, -1, 0, 0, -1, -2, -2, 0, 0, 1],
     skirm:  [-2, 1, 0, -2, -1, 2, 0, 1, 1, -2, -2, -2, -2, 1, -2, -2, 0, 0, 0],
     gun:    [2, 2, 2, 1, 1, -1, -1, 0, -1, -1, 0, 0, 1, 0, 0, -2, -1, 0, 0],
     ca:     [2, 2, 2, -1, 2, -1, -2, 1, 0, 0, 0, 1, 2, -1, 0, 1, -1, 1, 1],
     lc:     [-1, -2, -2, 0, 0, 1, 2, 1, 1, 0, -2, -2, -2, 0, 1, 2, 2, 2, 2],
     hc:     [1, -2, -2, 1, 1, 2, 2, 1, 0, 2, 0, -2, -1, 0, 2, 2, 2, 2, -2],
-    camel:  [-1, -1, -2, 0, 0, -1, 0, -1, 1, 2, 2, 0, 1, 1, 1, 1, 1, 1, -2],
-    ele:    [2, -2, -2, 1, 1, 0, 2, -1, -2, 2, 1, -1, 0, 0, 1, -1, -1, 0, -2],
+    camel:  [-1, -1, -2, 0, 0, -1, 0, -1, -1, 2, 2, 0, 1, 1, 1, 1, 1, 1, -2],
+    ele:    [2, -2, -2, 1, 1, 0, 2, -1, -2, 2, 1, -1, 0, 0, 1, -1, -1, 1, -2],
     elea:   [2, 0, 0, 0, 1, 1, -2, 0, 1, 0, 0, -1, 0, 0, -1, -1, 0, 0, -2],
-    ram:    [-2, -2, -2, -1, -1, 1, 1, 0, 1, -2, -2, -2, -2, 1, 0, -1, 1, -1, 0],
+    ram:    [-2, -2, -2, -1, -1, 0, 0, 0, 0, -2, -2, -2, -2, 0, 0, -1, 1, -1, 0],
     mango:  [2, 2, 2, -1, 2, 2, 2, 2, 0, -2, -2, -2, -1, 1, 1, 0, 1, -2, 1],
-    scorp:  [2, 2, 2, 0, 1, 1, 1, 1, 0, -2, -2, -2, 1, 1, 0, -1, 0, -2, 0],
+    scorp:  [2, 2, 2, 0, 1, 1, 1, 1, 0, -2, -2, -2, -1, 1, 0, -1, 0, -2, 0],
     bbc:    [-1, -1, -1, -2, 0, 0, 0, 0, -1, -2, -2, -2, 0, 0, 1, 2, 2, 0, 0],
     monk:   [1, 0, 0, -2, 0, -1, -1, -1, 0, -2, 2, 1, 2, 2, 0, 1, 0, 0, 0]
   };
@@ -410,6 +410,11 @@
     function role(r) { return p.lines.some(function (l) { return l.role === r; }); }
     function add(imp, text, exploit) { g.push({ imp: imp, text: text, exploit: exploit }); }
     var knight = p.line('Knight'), archer = p.line('Archer'), hasCav = role('hc') || role('lc') || role('camel') || role('ele');
+    /* Hva civen faktisk bygger armyen rundt. Et hull betyr bare noe hvis det treffer disse unitene. */
+    var th = (p.threats || []).map(function (t) { return t.line.role; });
+    var thCav = th.some(function (r) { return ['hc', 'lc', 'camel', 'ele'].indexOf(r) >= 0; }), thArch = th.some(function (r) { return ['archer', 'ca', 'elea', 'gun'].indexOf(r) >= 0; });
+    var thMelee = th.some(function (r) { return ['inf', 'pike', 'shock', 'hc', 'camel', 'ele', 'lc', 'spear'].indexOf(r) >= 0; });
+    var thExpensive = th.some(function (r) { return ['hc', 'ele', 'elea', 'camel'].indexOf(r) >= 0; }) || (p.threats || []).some(function (t) { return t.line.unique; });
     if (!p.hasUnit('Pikeman') && !role('pike')) add(10, 'Mangler Pikeman', 'Knights og annet heavy Cavalry er svært sterkt mot dem allerede i Castle Age.');
     else if (!p.hasUnit('Halberdier') && !role('pike') && !role('camel')) add(8, 'Mangler Halberdier og Camels', 'Paladin, Cavalier og Elephants er vanskelige for dem å stoppe i late game.');
     else if (!p.hasUnit('Halberdier') && !role('pike')) add(5, 'Mangler Halberdier', 'De må bruke Gold (Camels) for å stoppe heavy Cavalry i late game.');
@@ -418,22 +423,22 @@
     else if (knight && knight.top.name === 'Knight') add(4, 'Knight-line stopper på Knight', 'Cavalry deres faller av i Imperial Age.');
     if (!p.hasUnit('Crossbowman') && !role('archer')) add(5, 'Har ikke Crossbowman', 'De mangler vanlig avstandsskade i Castle Age. Infantry og Spearmen er tryggere.');
     else if (archer && archer.top.name !== 'Arbalester' && !p.lines.some(function (l) { return l.role === 'archer' && l.unique; })) add(3, 'Mangler Arbalester', 'Archers deres faller av i Imperial Age.');
-    if (!p.hasTech('Bracer')) add(6, 'Mangler Bracer', 'Archers, Towers, Castles og Town Centers har kortere range og mindre skade sent.');
-    if (!p.hasTech('Thumb Ring') && (archer || role('ca'))) add(4, 'Mangler Thumb Ring', 'Archers deres skyter tregere og bommer oftere.');
-    if (!p.hasTech('Ballistics')) add(5, 'Mangler Ballistics', 'Arrows deres bommer på units i bevegelse. Hold Cavalry i fart.');
-    if (!p.hasTech('Bloodlines') && hasCav) add(5, 'Mangler Bloodlines', 'Alle Mounted Units har 20 mindre HP enn normalt.');
+    if (!p.hasTech('Bracer')) add(thArch ? 6 : 3, 'Mangler Bracer', 'Archers, Towers, Castles og Town Centers har kortere range og mindre skade sent.');
+    if (!p.hasTech('Thumb Ring') && (archer || role('ca'))) add(thArch ? 4 : 1, 'Mangler Thumb Ring', 'Archers deres skyter tregere og bommer oftere.');
+    if (!p.hasTech('Ballistics')) add(thArch ? 5 : 2, 'Mangler Ballistics', 'Arrows deres bommer på units i bevegelse. Hold Cavalry i fart.');
+    if (!p.hasTech('Bloodlines') && hasCav) add(thCav ? 6 : 2, 'Mangler Bloodlines', 'Alle Mounted Units har 20 mindre HP enn normalt.');
     if (!p.hasTech('Husbandry') && hasCav) add(2, 'Mangler Husbandry', 'Cavalry deres er tregere enn ditt.');
-    if (!p.hasTech('Plate Barding Armor') && hasCav) add(5, 'Mangler Plate Barding Armor', 'Cavalry deres har dårligere armor i late game. Archers og Halberdiers trader bedre.');
+    if (!p.hasTech('Plate Barding Armor') && hasCav) add(thCav ? 5 : 2, 'Mangler Plate Barding Armor', 'Cavalry deres har dårligere armor i late game. Archers og Halberdiers trader bedre.');
     if (!p.hasTech('Plate Mail Armor')) add(3, 'Mangler Plate Mail Armor', 'Infantry deres har dårligere armor i late game.');
-    if (!p.hasTech('Blast Furnace')) add(4, 'Mangler Blast Furnace', 'Melee-unitene deres slår 2 svakere i late game.');
+    if (!p.hasTech('Blast Furnace')) add(thMelee ? 4 : 1, 'Mangler Blast Furnace', 'Melee-unitene deres slår 2 svakere i late game.');
     if (!p.hasTech('Ring Archer Armor') && (archer || role('ca'))) add(2, 'Mangler Ring Archer Armor', 'Ranged units deres tåler mindre mot dine arrows.');
-    if (!role('bbc')) add(4, 'Mangler Bombard Cannon', 'Dine Onagers, Scorpions og Trebuchets er vanskeligere for dem å fjerne.');
+    if (!role('bbc')) add(1, 'Mangler Bombard Cannon', 'Dine Onagers, Scorpions og Trebuchets er vanskeligere for dem å fjerne.');
     if (!p.hasUnit('Onager')) add(4, 'Mangler Onager', 'Store grupper Archers står tryggere mot dem sent.');
     else if (!p.hasUnit('Siege Onager')) add(1, 'Mangler Siege Onager', 'De kan ikke skyte seg gjennom skog, og Siege deres topper ut tidligere.');
     if (!p.hasUnit('Siege Ram') && p.hasUnit('Battering Ram')) add(2, 'Mangler Siege Ram', 'Attack på buildings går tregere sent.');
     if (!p.hasTech('Siege Engineers')) add(2, 'Mangler Siege Engineers', 'Siege Weapons deres har 1 kortere range.');
-    if (!p.hasTech('Heresy')) add(4, 'Mangler Heresy', 'Units du converter blir dine. Monks lønner seg mot de dyre unitene deres.');
-    if (!p.hasTech('Faith')) add(3, 'Mangler Faith', 'Unitene deres er lettere å converte i late game.');
+    if (!p.hasTech('Heresy')) add(thExpensive ? 4 : 1, 'Mangler Heresy', 'Units du converter blir dine. Monks lønner seg mot de dyre unitene deres.');
+    if (!p.hasTech('Faith')) add(thExpensive ? 3 : 1, 'Mangler Faith', 'Unitene deres er lettere å converte i late game.');
     if (!p.hasTech('Redemption')) add(2, 'Mangler Redemption', 'Monks deres kan ikke converte Siege Weapons dine.');
     if (!p.hasUnit('Hussar') && !p.hasUnit('Winged Hussar') && p.hasUnit('Scout Cavalry')) add(3, 'Mangler Hussar', 'Trash-Cavalry deres er svakt i late game. Trebuchets og Monks står tryggere.');
     if (!p.hasUnit('Scout Cavalry')) add(3, 'Har ikke Scout Cavalry', 'De mangler billig, rask Cavalry mot Monks og Siege.');
