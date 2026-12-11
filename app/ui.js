@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.20', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.21', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -13,7 +13,7 @@
   function cnt(n) { n = +n; return n >= 1 && n <= 4 ? n : 3; }
   var S = {
     view: 'kamp', team: four(saved.team, saved.me, DEF_T), foes: four(saved.foes, saved.en, DEF_F), nT: cnt(saved.nT), nF: cnt(saved.nF),
-    focus: +saved.focus || 0, map: ['open', 'closed', 'water'].indexOf(saved.map) >= 0 ? saved.map : 'open', fold: {}, scope: 'meg', names: {}, civ: null, unit: 'Knight', vs: 'Pikeman', upCiv: null, upLine: null, q: '', tab: 0, profiles: null, searching: false, liveNote: ''
+    focus: +saved.focus || 0, map: ['open', 'closed', 'water'].indexOf(saved.map) >= 0 ? saved.map : 'open', mapName: saved.mapName || '', fold: {}, scope: 'meg', names: {}, civ: null, unit: 'Knight', vs: 'Pikeman', upCiv: null, upLine: null, q: '', tab: 0, profiles: null, searching: false, liveNote: ''
   };
 
   var CLASS_NO = { 1: 'Infantry', 2: 'Heavy Warships', 5: 'Elephants', 8: 'Mounted Units', 11: 'Buildings', 13: 'Stone Defense', 14: 'Predator Animals', 15: 'Archers', 16: 'Ships', 17: 'Rams', 18: 'Trees', 19: 'Unique Units', 20: 'Siege Weapons', 21: 'Standard Buildings', 22: 'Walls & Gates', 23: 'Gunpowder Units', 25: 'Monks', 26: 'Castles', 27: 'Spearmen', 28: 'Cavalry Archers', 29: 'Shock Infantry', 30: 'Camels', 32: 'Condottieri', 34: 'Fishing Ships', 35: 'Mamelukes', 36: 'Heroes', 37: 'Heavy Siege', 38: 'Skirmishers', 40: 'Houses' };
@@ -57,7 +57,7 @@
   /* ---------- Hjelpere ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
-  function persist() { try { localStorage.setItem(LS, JSON.stringify({ team: S.team, foes: S.foes, nT: S.nT, nF: S.nF, focus: S.focus, map: S.map })); } catch (e) { /* valg huskes ikke uten lagring */ } }
+  function persist() { try { localStorage.setItem(LS, JSON.stringify({ team: S.team, foes: S.foes, nT: S.nT, nF: S.nF, focus: S.focus, map: S.map, mapName: S.mapName || '' })); } catch (e) { /* valg huskes ikke uten lagring */ } }
   function fmtDate(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : (d || ''); }
   function civTip(key) { return '<button type="button" class="tip" data-civtip="' + esc(key) + '" aria-label="Kort om civen">i</button>'; }
   function tip(id) { return '<button type="button" class="tip" data-tip="' + id + '" aria-label="Forklaring">!</button>'; }
@@ -377,7 +377,7 @@
     }
     h += '</div></div>';
     var maps = [['open', 'Åpent landkart', 'Arabia og lignende'], ['closed', 'Lukket kart', 'Arena, Black Forest, Fortress'], ['water', 'Vann eller hybrid', 'Islands, Four Lakes']];
-    h += '<div class="maprow"><span class="lbl">Kart</span>' + maps.map(function (m) { return '<button class="chip' + (S.map === m[0] ? ' on' : '') + '" data-map="' + m[0] + '">' + m[1] + ' <span class="muted" style="font-weight:400">· ' + m[2] + '</span></button>'; }).join('') + tip('map') + '</div>';
+    h += '<div class="maprow"><span class="lbl">Kart</span>' + (S.mapName ? '<span class="mapname" title="Fra Live">' + esc(S.mapName) + ' →</span>' : '') + maps.map(function (m) { return '<button class="chip' + (S.map === m[0] ? ' on' : '') + '" data-map="' + m[0] + '">' + m[1] + ' <span class="muted" style="font-weight:400">· ' + m[2] + '</span></button>'; }).join('') + tip('map') + '</div>';
     return h;
   }
 
@@ -454,18 +454,20 @@
   /* Hurtigoversikt: svarene man trenger midt i et game, på én skjerm. */
   function quickHtml(me, en, r, team, foes, T) {
     var opt = { map: S.map }, s = A.strategy(model, me, en, opt), se = A.strategy(model, en, me, opt);
-    var ep = s.early.plan, atk = ep.stance === 'Attack', foeAtk = se.early.plan.stance === 'Attack';
+    var closed = S.map === 'closed', ep = s.early.plan, atk = ep.stance === 'Attack' && !closed, foeAtk = se.early.plan.stance === 'Attack' && !closed;
+    var mi = S.mapName ? mapInfo(S.mapName) : null, mnote = mi && mi.note ? mi.note : closed ? 'Lukket kart: Fast Castle og boom lønner seg mer enn early rush.' : S.map === 'water' ? 'Vannkart: Docks og Warships avgjør ofte. Appen dekker ikke Ships.' : '';
     var mainL = r.core[0] && r.core[0].line;
     var row = function (lbl, body, cls) { return '<div class="qrow' + (cls ? ' ' + cls : '') + '"><div class="ql">' + lbl + '</div><div class="qb">' + body + '</div></div>'; };
     var gu = function (l) { return '<span style="white-space:nowrap">' + g(l) + ' ' + ub(l.top.name) + '</span>'; };
     var h = '';
+    if (S.mapName || mnote) h += row('Map', '<div class="qmap"><b>' + esc(S.mapName || (closed ? 'Lukket kart' : S.map === 'water' ? 'Vann eller hybrid' : 'Åpent landkart')) + '</b>' + (S.mapName ? ' <span class="tag">' + (closed ? 'lukket' : S.map === 'water' ? 'vann' : 'åpent') + '</span>' : '') + (mnote ? '<span>' + esc(mnote) + '</span>' : '') + '</div>');
     /* 1. Early attack? */
     var unitsEarly = ep.root ? ub(ep.root) : '';
-    h += row('Early attack?', '<div class="qverdict ' + (atk ? 'yes' : 'no') + '"><b>' + (atk ? 'JA' : 'NEI') + '</b><span>' + (atk ? esc(ep.short) + (unitsEarly ? ' med ' + unitsEarly : '') : esc(ep.short) + ': ' + esc(ep.stance === 'Økonomi' ? 'bygg økonomi og vær klar til å forsvare' : 'spill trygt')) + '</span></div>' +
-      (foeAtk ? '<div class="qwarn">Forvent tidlig attack fra ' + esc(en.name) + ': ' + esc(se.early.plan.short) + (se.early.plan.root ? ' (' + ub(se.early.plan.root) + ')' : '') + '</div>' : '<div class="qnote">' + esc(en.name) + ' åpner trolig rolig: ' + esc(se.early.plan.short) + '.</div>'));
+    h += row('Early attack?', '<div class="qverdict ' + (atk ? 'yes' : 'no') + '"><b>' + (atk ? 'JA' : 'NEI') + '</b><span>' + (atk ? esc(ep.short) + (unitsEarly ? ' med ' + unitsEarly : '') : closed ? 'Lukket kart: boom og gå for Castle Age' + (ep.stance === 'Attack' ? '' : ' (' + esc(ep.short) + ')') : esc(ep.short) + ': ' + esc(ep.stance === 'Økonomi' ? 'bygg økonomi og vær klar til å forsvare' : 'spill trygt')) + '</span></div>' +
+      (foeAtk ? '<div class="qwarn">Forvent tidlig attack fra ' + esc(en.name) + ': ' + esc(se.early.plan.short) + (se.early.plan.root ? ' (' + ub(se.early.plan.root) + ')' : '') + '</div>' : (closed ? '<div class="qnote">Ingen av lagene kommer lett til hverandre tidlig. Forvent at ' + esc(en.name) + ' booms også.</div>' : '<div class="qnote">' + esc(en.name) + ' åpner trolig rolig: ' + esc(se.early.plan.short) + '.</div>')));
     /* 2. Plan */
     h += row('Plan', (s.stance ? '<div class="qstance"><span class="mark ' + (s.stance.cls || 'acc') + '">' + esc(s.stance.label) + '</span></div>' : '') +
-      '<div class="qplan"><div><span class="qph">Early</span>' + esc(ep.short) + '</div><div><span class="qph">Mid</span>' + esc(s.mid.plan.name) + '</div><div><span class="qph">Late</span>' + esc(s.late.plan.name) + '</div></div>' +
+      '<div class="qplan"><div><span class="qph">Early</span>' + (closed && ep.stance === 'Attack' ? 'Boom / Fast Castle' : esc(ep.short)) + '</div><div><span class="qph">Mid</span>' + esc(s.mid.plan.name) + '</div><div><span class="qph">Late</span>' + esc(s.late.plan.name) + '</div></div>' +
       (mainL ? '<div class="qnote">Main army: ' + gu(mainL) + (r.support[0] ? ' + ' + ub(r.support[0].line.top.name) : '') + (r.avoid[0] ? ' · Ikke lag ' + esc(r.avoid[0].line.top.name) : '') + '</div>' : ''));
     if (T && T.members.length > 1) h += row('Teamets roller', T.members.map(function (m) { return '<span class="qrole">' + emblem(m.civ, 20) + '<b>' + esc(m.civ.name) + (m.isMe ? ' (du)' : '') + '</b> ' + esc(A.CAT_NAME[m.fit.key]) + ': ' + ub(m.fit.line.top.name) + '</span>'; }).join(''));
     /* 3. Team Bonuses */
@@ -473,7 +475,7 @@
     h += row('Team Bonuses', '<div class="qcols"><div class="qside mine"><span class="qsh">Ditt team</span>' + tb(team) + '</div><div class="qside foe"><span class="qsh">Enemies</span>' + tb(foes) + '</div></div>');
     /* 4. Forvent fra enemies */
     h += row('Forvent fra enemies', foes.map(function (c) {
-      var st = c === en ? se : A.strategy(model, c, null);
+      var st = c === en ? se : A.strategy(model, c, null, opt);
       return '<div class="qexp">' + emblem(c, 20) + '<b>' + esc(c.name) + '</b> <span>' + esc(st.early.plan.short) + ' → ' + esc(st.mid.plan.name) + '</span> <span class="qbest">' + c.threats.slice(0, 2).map(function (t) { return gu(t.line); }).join(' ') + '</span></div>';
     }).join(''));
     /* 5. Counters */
@@ -490,7 +492,7 @@
     if (en.gaps[0]) sw.push('<div class="qsw good"><b>Utnytt:</b> ' + esc(cap(en.gaps[0].text)) + '. ' + esc(en.gaps[0].exploit) + '</div>');
     if (me.gaps[0]) sw.push('<div class="qsw bad"><b>Din svakhet:</b> ' + esc(cap(me.gaps[0].text)) + '.</div>');
     if (sw.length) h += row('Svakheter', sw.join(''));
-    return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + '</span>' + tip('quick') + '</h2>' + h + '</section>';
+    return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + (S.mapName ? ' · ' + esc(S.mapName) : '') + '</span>' + tip('quick') + '</h2>' + h + '</section>';
   }
 
   /* Live-linje på Kamp-siden: status og «Klar for game»-knappen. */
@@ -505,11 +507,18 @@
     return '<div id="livebar" class="livebar' + (left ? ' fast' : '') + '"><span class="dot' + (on ? ' on' : '') + '"></span><span class="lbtxt">' + esc(txt) + (st.error ? ' <span class="tag bad">feil, se Live</span>' : '') + '</span>' + btn + '</div>';
   }
   function updLiveBar() { var el = document.getElementById('livebar'); if (el) el.outerHTML = liveBar(); }
-  function mapType(name) {
-    var n = String(name || '').toLowerCase();
-    if (/island|four lakes|lakes|coastal|archipelago|baltic|mediterranean|team islands|water|bog islands|pacific|sea|river|nile|yucatan/.test(n)) return 'water';
-    if (/arena|black forest|fortress|hideout|fortified|enclosed|hill fort|castle|walled|amazon tunnel|nomad forest/.test(n)) return 'closed';
-    return 'open';
+  /* Kjente maps: type og et kort råd. Ukjente maps (f.eks. Megarandom) endrer ikke valget ditt. */
+  var MAPS = [
+    [/^(michi|black ?forest)$/, 'closed', 'Skog skiller lagene: ingen early attack. Boom, gå Castle Age og bruk Siege Onager eller Trebuchet for å kutte gjennom.'],
+    [/^arena$/, 'closed', 'Stone Walls fra start: early rush gir lite. Boom, Fast Castle, og bruk Monks eller Siege til å bryte inn.'],
+    [/^(fortress|hideout|fortified ?clearing|enclosed|hill ?fort|amazon ?tunnel|kawasan|cenotes)$/, 'closed', 'Vegger eller tett skog: Fast Castle og boom lønner seg mer enn early rush.'],
+    [/^(islands|team ?islands|archipelago|pacific ?islands|bog ?islands|water ?nomad|baltic|scandinavia|migration|mediterranean|four ?lakes|coastal|coastal ?forest|rivers|nile ?delta|yucatan|sea ?of ?ice)$/, 'water', 'Vannkart: Docks og Warships avgjør ofte. Appen dekker ikke Ships.'],
+    [/^(nomad|land ?nomad|golden ?pit|arabia|arabian ?desert|steppe|mongolia|highland|budapest|african ?clearing|atacama|acropolis|cliffbound|gold ?rush|lombardia|valley|alpine ?lakes|kilimanjaro|serengeti|ghost ?lake|mountain ?pass|land ?madness|socotra|haboob|wolf ?hill|runestones|marketplace|sacred ?springs|crater|morass|frigid ?lake|hamburger|ravines|kawasan ?valley)$/, 'open', '']
+  ];
+  function mapInfo(name) {
+    var n = String(name || '').replace(/\.rms\d*$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase().trim();
+    for (var i = 0; i < MAPS.length; i++) if (MAPS[i][0].test(n)) return { type: MAPS[i][1], note: MAPS[i][2] };
+    return null;
   }
 
   function vKamp() {
@@ -1238,7 +1247,7 @@
     if (d.rkl) { RK.l = d.rkl; RK.lFor = kampKey(); rkSave(); render(); return; }
     if (d.rkm) { RK.m = d.rkm; rkSave(); render(); return; }
     if (d.rkb) { RK.b = d.rkb; rkSave(); render(); return; }
-    if (d.map) { S.map = d.map; persist(); render(); return; }
+    if (d.map) { S.map = d.map; S.mapName = ''; persist(); render(); return; }
     if (d.pk) { choosePick(d.pk); return; }
     if (d.pku) { S.unit = d.pku; persist(); render(); return; }
     if (d.pkv) { S.vs = d.pkv; persist(); render(); return; }
@@ -1294,7 +1303,7 @@
     ens.forEach(function (c, i) { S.foes[i] = c.key; });
     S.nT = 1 + al.length; S.nF = ens.length; S.focus = 0; S.tab = 0; S.scope = 'meg';
     S.liveNote = [me ? me.name : m.me.civ].concat(al.map(function (c) { return c.name; })).join(', ') + ' mot ' + ens.map(function (c) { return c.name; }).join(', ') + (m.map ? ' på ' + m.map : '') + '. Fylt inn automatisk.' + (ens.length > 1 ? ' Velg hvem som er opponenten din.' : '');
-    if (m.map) { S.map = mapType(m.map); var rm = rkMatchMap(m.map); if (rm) { RK.m = rm; RK.l = null; rkSave(); } }
+    if (m.map) { S.mapName = m.map; var mi = mapInfo(m.map); if (mi) S.map = mi.type; var rm = rkMatchMap(m.map); if (rm) { RK.m = rm; RK.l = null; rkSave(); } }
     persist(); go('kamp');
     try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* ikke støttet */ }
     setTimeout(function () { var q = document.querySelector('.quick'); if (q) window.scrollTo(0, q.getBoundingClientRect().top + window.scrollY - document.querySelector('header.top').offsetHeight - 8); }, 80);
