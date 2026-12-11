@@ -16,7 +16,8 @@
   var WEB = !!window.AOE_STANDALONE;
   var st = { web: WEB, ready: false, app: false, desktop: null, installState: 'unavailable', perm: 'unknown', platform: '', error: '', lastPoll: 0, match: null, raw: '', busy: false, dataMsg: '', tmp: '' };
   var cb = { change: function () {}, match: function () {}, data: function () {} };
-  var timer = null, lastKey = '';
+  var timer = null, running = false, lastKey = '', turboUntil = 0;
+  var TURBO_MS = 5 * 60 * 1000, FAST = 5000, SLOW = 20000;
 
   function clock() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function allowed(url) { try { var u = new URL(url); return u.protocol === 'https:' && HOSTS.indexOf(u.hostname) >= 0; } catch (e) { return false; } }
@@ -76,7 +77,7 @@
     if (!/^\d{1,12}$/.test(id)) return false;
     cfg.profileId = id; cfg.profileName = String(name || '').slice(0, 60); write();
     lastKey = ''; st.match = null;
-    if (timer) poll();
+    if (running) poll();
     cb.change();
     return true;
   }
@@ -111,12 +112,28 @@
       var j = await getJson('https://data.aoe2companion.com/api/matches?profile_ids=' + cfg.profileId + '&page=1', 'aoe2speider-matches.json');
       var m = pickMatch(j, String(cfg.profileId));
       st.lastPoll = Date.now(); st.error = ''; st.match = m;
-      if (m) { var key = m.id + ':' + m.ongoing; if (key !== lastKey) { lastKey = key; cb.match(m); } }
-    } catch (e) { st.error = 'Henting av kamp feilet: ' + e.message; }
+      if (m) { var key = m.id + ':' + m.ongoing; if (key !== lastKey) { lastKey = key; if (m.ongoing) turboUntil = 0; cb.match(m); } }
+    } catch (e) {
+      st.error = 'Henting av kamp feilet: ' + e.message;
+      if (/429/.test(e.message)) { turboUntil = 0; st.error += ' (tjenesten ber oss vente litt, hurtigsjekk er stoppet)'; }
+    }
     st.busy = false; cb.change();
   }
-  function start() { stop(); timer = setInterval(poll, 20000); poll(); }
-  function stop() { if (timer) clearInterval(timer); timer = null; }
+  /* Vanlig: hvert 20. sekund. «Klar for game»: hvert 5. sekund i 5 minutter, eller til kampen er funnet. */
+  function turboLeft() { return Math.max(0, turboUntil - Date.now()); }
+  function schedule() {
+    if (timer) clearTimeout(timer);
+    if (!running) return;
+    timer = setTimeout(function () { Promise.resolve(poll()).then(schedule, schedule); }, turboLeft() ? FAST : SLOW);
+  }
+  function start() { stop(); running = true; Promise.resolve(poll()).then(schedule, schedule); }
+  function stop() { running = false; if (timer) clearTimeout(timer); timer = null; }
+  function turbo(on) {
+    turboUntil = on === false ? 0 : Date.now() + TURBO_MS;
+    if (turboUntil && !running && (st.app || WEB) && cfg.profileId) { cfg.on = true; write(); start(); }
+    else if (running) { if (turboUntil) Promise.resolve(poll()).then(schedule, schedule); else schedule(); }
+    cb.change();
+  }
 
   async function enable() {
     if (WEB && !st.app) { cfg.on = true; write(); st.error = ''; start(); cb.change(); return; }
@@ -219,6 +236,6 @@
   window.Live = {
     init: init, state: st, cfg: cfg, enable: enable, disable: disable, searchProfile: searchProfile, setProfile: setProfile,
     poll: poll, checkData: checkData, setOverlay: setOverlay, install: install, pickMatch: pickMatch,
-    storedData: function () { return read(DK); }, isOn: function () { return !!timer; }
+    storedData: function () { return read(DK); }, isOn: function () { return running; }, turbo: turbo, turboLeft: turboLeft
   };
 })();

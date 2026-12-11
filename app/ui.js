@@ -3,7 +3,7 @@
   'use strict';
   var A = window.AOE, Live = window.Live;
   var LS = 'aoe2speider.v1';
-  var APP_VERSION = '1.17', APP_DATE = '11.12.2026';
+  var APP_VERSION = '1.18', APP_DATE = '11.12.2026';
   var VIEWS = ['kamp', 'folkeslag', 'kontre', 'oppgraderinger', 'rangering', 'live'];
   var DEF_T = ['Franks', 'Mayans', 'Mongols', 'Teutons'], DEF_F = ['Britons', 'Goths', 'Persians', 'Byzantines'];
   var app = document.getElementById('app');
@@ -493,12 +493,31 @@
     return '<section class="card quick"><h2>Hurtigoversikt <span class="tag">' + esc(me.name) + ' mot ' + esc(en.name) + '</span>' + tip('quick') + '</h2>' + h + '</section>';
   }
 
+  /* Live-linje på Kamp-siden: status og «Klar for game»-knappen. */
+  function mmss(ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function liveBar() {
+    var st = Live.state, cfg = Live.cfg;
+    if (!(st.app || st.web) || !cfg.profileId) return '<div id="livebar" hidden></div>';
+    var on = Live.isOn(), left = Live.turboLeft(), m = st.match;
+    var txt = !on ? 'Live er av' : left ? 'Ser etter kampen din hvert 5. sekund · ' + mmss(left) + ' igjen' : m && m.ongoing ? 'I kamp: fylt inn automatisk' : 'Live: venter på kamp (sjekker hvert 20. sekund)';
+    var btn = left ? '<button class="btn" data-act="turbooff">Stopp</button>' : '<button class="btn pri" data-act="turbo">Klar for game</button>';
+    return '<div id="livebar" class="livebar' + (left ? ' fast' : '') + '"><span class="dot' + (on ? ' on' : '') + '"></span><span class="lbtxt">' + esc(txt) + (st.error ? ' <span class="tag bad">feil, se Live</span>' : '') + '</span>' + btn + '</div>';
+  }
+  function updLiveBar() { var el = document.getElementById('livebar'); if (el) el.outerHTML = liveBar(); }
+  function mapType(name) {
+    var n = String(name || '').toLowerCase();
+    if (/island|four lakes|lakes|coastal|archipelago|baltic|mediterranean|team islands|water|bog islands|pacific|sea|river|nile|yucatan/.test(n)) return 'water';
+    if (/arena|black forest|fortress|hideout|fortified|enclosed|hill fort|castle|walled|amazon tunnel|nomad forest/.test(n)) return 'closed';
+    return 'open';
+  }
+
   function vKamp() {
     var me = meCiv(), en = enCiv(), r = A.matchup(me, en);
     var team = teamCivs(), foes = foeCivs(), teamMode = S.nT > 1 || S.nF > 1;
     var T = teamMode ? A.team(team, foes) : null;
     var h = intro('Kampplan: ' + team.map(function (c) { return esc(c.name); }).join(', ') + ' mot ' + foes.map(function (c) { return esc(c.name); }).join(', '),
       'Denne siden gir deg strategi, army og upgrades for akkurat denne kampen, og sier hva du må passe på. Les ovenfra: det viktigste står øverst. Hold pekeren over ' + tip('grades') + ' for forklaring av farger og bokstaver, og over alle ord med prikket strek for å se hva uniten eller upgraden gjør, hva den koster og hvor du får den.');
+    h += liveBar();
     if (S.liveNote) h += '<div class="banner"><b>Live:</b> <span>' + esc(S.liveNote) + '</span></div>';
     h += card('', '1. Velg civs', 'Sett antall spillere på hver side og velg civs. Alt under oppdateres med en gang.', setupHtml(), 'setup');
     h += quickHtml(me, en, r, team, foes, T);
@@ -958,9 +977,11 @@
       b += '<p style="margin:0 0 10px">Status: ' + (on ? '<span class="mark good">På</span>' : '<span class="mark">Av</span>') + (st.lastPoll ? ' <span class="small muted">sist sjekket ' + esc(new Date(st.lastPoll).toLocaleTimeString('no')) + '</span>' : '') + '</p>';
       if (!on && st.web) b += '<p class="small" style="margin:0 0 10px">Når du slår på, spør appen aoe2companion om kampen din hvert 20. sekund, direkte fra nettleseren. Ingenting installeres, og appen leser ikke spillet.</p><button class="btn pri" data-act="liveon">Slå på live-modus</button>';
       else if (!on) b += '<p class="small" style="margin:0 0 10px">Når du slår på, spør appen om tillatelsen «full access». Den brukes til én ting: å kjøre <code>curl</code> mot data.aoe2companion.com (kampen din) og GitHub (patch-data). Appen leser ikke spillet, minnet eller andre filer, og skriver bare midlertidige nedlastinger i temp-mappen.</p><button class="btn pri" data-act="liveon">Slå på live-modus</button>';
-      else b += '<button class="btn" data-act="liveoff">Slå av live-modus</button> <button class="btn" data-act="poll">Sjekk nå</button>';
+      else b += (Live.turboLeft() ? '<p style="margin:0 0 10px"><span class="mark good">Hurtigsjekk</span> hvert 5. sekund, ' + mmss(Live.turboLeft()) + ' igjen. Stopper av seg selv når kampen er funnet.</p><button class="btn" data-act="turbooff">Stopp hurtigsjekk</button> '
+          : '<p class="small" style="margin:0 0 10px">Trykk «Klar for game» rett før du starter et game. Da sjekker appen hvert 5. sekund i 5 minutter, så civene er fylt inn nesten med en gang kampen starter.</p><button class="btn pri" data-act="turbo"' + (cfg.profileId ? '' : ' disabled title="Velg spillerprofil først"') + '>Klar for game</button> ') +
+        '<button class="btn" data-act="poll">Sjekk nå</button> <button class="btn" data-act="liveoff">Slå av live-modus</button>';
       b += '<div style="margin-top:14px"><span class="lbl">Spillerprofil</span><p style="margin:4px 0 8px">' + (cfg.profileId ? '<b>' + esc(cfg.profileName || 'Profil') + '</b> <span class="muted">ID ' + esc(cfg.profileId) + '</span>' : '<span class="muted">Ikke valgt ennå.</span>') + '</p>' +
-        '<div class="picker"><div class="pick"><label for="prof-q">Søk på spillernavn, eller lim inn profil-ID</label><input type="text" id="prof-q" maxlength="40" placeholder="Navnet ditt i spillet" autocomplete="off"></div><button class="btn" data-act="profsearch"' + (on ? '' : ' disabled') + '>' + (S.searching ? 'Søker …' : 'Søk') + '</button></div>';
+        '<div class="picker"><div class="pick"><label for="prof-q">Søk på spillernavn, eller lim inn profil-ID</label><input type="text" id="prof-q" maxlength="40" placeholder="Navnet ditt i spillet" autocomplete="off"></div><button class="btn" data-act="profsearch"' + (on || st.web ? '' : ' disabled') + '>' + (S.searching ? 'Søker …' : 'Søk') + '</button></div>';
       if (S.profiles) b += '<div class="chips" style="margin-top:10px">' + (S.profiles.length ? S.profiles.map(function (p) { return '<button class="chip" data-prof="' + esc(p.id) + '" data-name="' + esc(p.name) + '">' + esc(p.name) + (p.country ? ' · ' + esc(p.country.toUpperCase()) : '') + (p.games ? ' · ' + esc(p.games) + ' kamper' : '') + '</button>'; }).join('') : '<span class="muted small">Ingen treff. Prøv profil-ID-en fra adressen til profilen din på aoe2companion.com.</span>') + '</div>';
       b += '</div>';
       if (st.match) {
@@ -1010,7 +1031,7 @@
   function pills() {
     var m = model.meta, st = Live.state, pl = document.getElementById('pill-live');
     document.getElementById('pill-patch').innerHTML = 'Patch <b>' + esc(m.patch) + '</b> · ' + esc(fmtDate(m.date));
-    if ((st.app || st.web) && Live.isOn()) { pl.hidden = false; pl.className = 'pill ' + (st.error ? 'err' : 'live'); pl.textContent = st.error ? 'Live: feil' : (st.match && st.match.ongoing ? 'Live: i kamp' : 'Live: venter på kamp'); }
+    if ((st.app || st.web) && Live.isOn()) { pl.hidden = false; pl.className = 'pill ' + (st.error ? 'err' : 'live'); pl.textContent = st.error ? 'Live: feil' : Live.turboLeft() ? 'Live: hurtigsjekk ' + mmss(Live.turboLeft()) : (st.match && st.match.ongoing ? 'Live: i kamp' : 'Live: venter på kamp'); }
     else pl.hidden = true;
   }
   /* Navigasjon som husker hvor du var: «tilbake» lander der du kom fra, og hver fane husker sin posisjon. */
@@ -1211,6 +1232,8 @@
     else if (a === 'liveon') Live.enable();
     else if (a === 'liveoff') Live.disable();
     else if (a === 'poll') Live.poll();
+    else if (a === 'turbo') Live.turbo(true);
+    else if (a === 'turbooff') Live.turbo(false);
     else if (a === 'checkdata') Live.checkData(true);
     else if (a === 'profsearch') doProfileSearch();
     else if (a === 'overlayon') Live.setOverlay(true);
@@ -1250,7 +1273,10 @@
     ens.forEach(function (c, i) { S.foes[i] = c.key; });
     S.nT = 1 + al.length; S.nF = ens.length; S.focus = 0; S.tab = 0; S.scope = 'meg';
     S.liveNote = [me ? me.name : m.me.civ].concat(al.map(function (c) { return c.name; })).join(', ') + ' mot ' + ens.map(function (c) { return c.name; }).join(', ') + (m.map ? ' på ' + m.map : '') + '. Fylt inn automatisk.' + (ens.length > 1 ? ' Velg hvem som er opponenten din.' : '');
+    if (m.map) S.map = mapType(m.map);
     persist(); go('kamp');
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* ikke støttet */ }
+    setTimeout(function () { var q = document.querySelector('.quick'); if (q) window.scrollTo(0, q.getBoundingClientRect().top + window.scrollY - document.querySelector('header.top').offsetHeight - 8); }, 80);
   }
 
   document.addEventListener('aoe-pwa', function () { if (model && S.view === 'live') render(); });
@@ -1271,7 +1297,7 @@
       if (!used) useData(shipped.data, shipped.strings, shipped.meta);
       render();
       Live.init({
-        change: function () { if (S.view === 'live') { var q = document.getElementById('prof-q'), val = q ? q.value : '', foc = q && document.activeElement === q; render(); var q2 = document.getElementById('prof-q'); if (q2) { q2.value = val; if (foc) q2.focus(); } } else pills(); },
+        change: function () { if (S.view === 'live') { var q = document.getElementById('prof-q'), val = q ? q.value : '', foc = q && document.activeElement === q; render(); var q2 = document.getElementById('prof-q'); if (q2) { q2.value = val; if (foc) q2.focus(); } } else { pills(); updLiveBar(); } },
         match: onMatch,
         data: function (ov2) { try { withOverride(ov2); render(); } catch (e) { Live.state.dataMsg = 'Ny data kunne ikke leses: ' + e.message; } }
       });
